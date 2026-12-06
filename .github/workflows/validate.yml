@@ -2,6 +2,7 @@ name: Validate
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
@@ -23,9 +24,14 @@ jobs:
       - uses: home-assistant/actions/hassfest@master
 
   hacs:
+    # HACS checks the default branch on GitHub (license, metadata), so it only
+    # gives a meaningful result after merge.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: hacs/action@main
         with:
           category: integration
-          ignore: brands
+          # brands/description/topics are only required to list the repo in the default HACS store;
+          # installing it as a custom repository does not need them.
+          ignore: brands description topics
