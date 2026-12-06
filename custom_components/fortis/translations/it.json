@@ -1,0 +1,112 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Collega l'inverter",
+        "description": "Come è collegato Home Assistant all'inverter?",
+        "menu_options": {
+          "solarman": "Datalogger Solarman Wi-Fi/LAN (V5, porta 8899)",
+          "serial": "Cavo RS485 (adattatore USB, Modbus RTU)",
+          "rtu_over_tcp": "Adattatore RS485-Ethernet/Wi-Fi (RTU su TCP)",
+          "modbus_tcp": "Gateway Modbus TCP"
+        }
+      },
+      "solarman": {
+        "title": "Datalogger Solarman Wi-Fi/LAN (V5, porta 8899)",
+        "description": "Connessione locale al datalogger inserito nell'inverter. Il numero di serie del logger è sull'etichetta; lascialo vuoto per provare la ricerca automatica.",
+        "data": {
+          "host": "Host",
+          "port": "Porta",
+          "logger_serial": "Numero di serie del logger",
+          "slave": "Indirizzo Modbus",
+          "profile": "Profilo registri",
+          "controls": "Abilita controlli (scrittura)"
+        },
+        "data_description": {
+          "host": "Indirizzo IP del logger / adattatore",
+          "logger_serial": "Numero a 10 cifre stampato sul logger Solarman (non il seriale dell'inverter)",
+          "slave": "ID slave Modbus dell'inverter, di solito 1",
+          "profile": "afore_hybrid_1p.yaml per ibridi monofase come Fortis FRT-6M-SLP",
+          "controls": "Crea entità che modificano le impostazioni dell'inverter (modalità, fasce di carica, limiti). Disattivo = sola lettura."
+        }
+      },
+      "serial": {
+        "title": "Cavo RS485 (adattatore USB, Modbus RTU)",
+        "description": "Modbus RTU tramite adattatore USB-RS485 collegato alla porta RS485/COM dell'inverter (A/B). Default Afore: 9600 8N1, indirizzo 1.",
+        "data": {
+          "device": "Porta seriale",
+          "baudrate": "Baud rate",
+          "parity": "Parità",
+          "stopbits": "Bit di stop",
+          "slave": "Indirizzo Modbus",
+          "profile": "Profilo registri",
+          "controls": "Abilita controlli (scrittura)"
+        },
+        "data_description": {
+          "device": "es. /dev/serial/by-id/usb-... oppure /dev/ttyUSB0",
+          "slave": "ID slave Modbus dell'inverter, di solito 1",
+          "profile": "afore_hybrid_1p.yaml per ibridi monofase come Fortis FRT-6M-SLP",
+          "controls": "Crea entità che modificano le impostazioni dell'inverter (modalità, fasce di carica, limiti). Disattivo = sola lettura."
+        }
+      },
+      "rtu_over_tcp": {
+        "title": "Adattatore RS485-Ethernet/Wi-Fi (RTU su TCP)",
+        "description": "Adattatore RS485 trasparente (es. Elfin EW11, USR-TCP232) che inoltra i frame Modbus RTU.",
+        "data": {
+          "host": "Host",
+          "port": "Porta",
+          "slave": "Indirizzo Modbus",
+          "profile": "Profilo registri",
+          "controls": "Abilita controlli (scrittura)"
+        },
+        "data_description": {
+          "host": "Indirizzo IP del logger / adattatore",
+          "slave": "ID slave Modbus dell'inverter, di solito 1",
+          "profile": "afore_hybrid_1p.yaml per ibridi monofase come Fortis FRT-6M-SLP",
+          "controls": "Crea entità che modificano le impostazioni dell'inverter (modalità, fasce di carica, limiti). Disattivo = sola lettura."
+        }
+      },
+      "modbus_tcp": {
+        "title": "Gateway Modbus TCP",
+        "description": "Gateway RS485 configurato in modalità Modbus TCP (porta 502).",
+        "data": {
+          "host": "Host",
+          "port": "Porta",
+          "slave": "Indirizzo Modbus",
+          "profile": "Profilo registri",
+          "controls": "Abilita controlli (scrittura)"
+        },
+        "data_description": {
+          "host": "Indirizzo IP del logger / adattatore",
+          "slave": "ID slave Modbus dell'inverter, di solito 1",
+          "profile": "afore_hybrid_1p.yaml per ibridi monofase come Fortis FRT-6M-SLP",
+          "controls": "Crea entità che modificano le impostazioni dell'inverter (modalità, fasce di carica, limiti). Disattivo = sola lettura."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Inverter non raggiungibile: controlla IP/porta, seriale del logger o cablaggio.",
+      "no_data": "Connesso, ma l'inverter non ha restituito dati di identificazione.",
+      "serial_not_found": "Logger non trovato automaticamente: inserisci il numero di serie.",
+      "unknown": "Errore imprevisto"
+    },
+    "abort": {
+      "already_configured": "Questo inverter è già configurato"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opzioni",
+        "data": {
+          "scan_interval": "Intervallo di lettura (secondi)",
+          "controls": "Abilita controlli (scrittura)"
+        },
+        "data_description": {
+          "scan_interval": "Valori istantanei. Contatori di energia ogni 60 s, impostazioni ogni 5 minuti.",
+          "controls": "Crea entità che modificano le impostazioni dell'inverter (modalità, fasce di carica, limiti). Disattivo = sola lettura."
+        }
+      }
+    }
+  }
+}

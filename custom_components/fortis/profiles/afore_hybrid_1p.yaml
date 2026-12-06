@@ -1,0 +1,386 @@
+#
+# Afore | Hybrid inverter | Single phase | LV battery
+#   e.g. Afore AF3K/AF5K/AF6K-SLP and rebrands such as Fortis FRT-6M-SLP
+#
+# Source: "Register parameter table of Afore inverter (external) v1.4_20231205
+#          - Classification of hybrid Inverter" (addresses are decimal, 0-based)
+# Cross-checked with ha-solarman's afore_hybrid.yaml (MIT, (c) 2024 David Rapan and Contributors).
+#
+# Input registers (0x04) = run data, holding registers (0x03 / 0x06 / 0x10) = settings.
+# U32/S32 values are stored high word first.
+# Sign conventions (from the register table):
+#   grid_power    > 0 exporting to the grid,  < 0 importing
+#   battery_power > 0 discharging,            < 0 charging
+#
+info:
+  manufacturer: Afore
+  model: Single phase LV hybrid
+  inverter_types: [200, 299]   # input register 6
+  max_gap: 16
+  max_size: 100
+
+defaults:
+  code: 0x04
+  interval: 10
+
+identity:
+  - { key: inverter_name, name: Inverter name, address: 0, type: ascii, count: 6 }
+  - { key: inverter_type, name: Inverter type, address: 6 }
+  - { key: rated_power, name: Rated power, address: 7, type: u32 }
+  - { key: hardware_version, name: Hardware version, address: 15 }
+  - { key: protocol_version, name: Protocol version, address: 20 }
+  - { key: master_version, name: Master version, address: 25 }
+  - { key: slave_version, name: Slave version, address: 30 }
+  - { key: hmi_version, name: HMI version, address: 35 }
+  - { key: serial_number, name: Serial number, address: 41, type: ascii, count: 8 }
+
+groups:
+  - name: PV
+    items:
+      - { key: pv_power, name: PV power, address: 553, type: u32, unit: W, device_class: power, state_class: measurement, icon: "mdi:solar-power-variant" }
+      - { key: pv1_voltage, name: PV1 voltage, address: 555, scale: 0.1, unit: V, device_class: voltage, state_class: measurement }
+      - { key: pv1_current, name: PV1 current, address: 556, scale: 0.01, unit: A, device_class: current, state_class: measurement }
+      - { key: pv1_power, name: PV1 power, address: 557, unit: W, device_class: power, state_class: measurement }
+      - { key: pv2_voltage, name: PV2 voltage, address: 558, scale: 0.1, unit: V, device_class: voltage, state_class: measurement }
+      - { key: pv2_current, name: PV2 current, address: 559, scale: 0.01, unit: A, device_class: current, state_class: measurement }
+      - { key: pv2_power, name: PV2 power, address: 560, unit: W, device_class: power, state_class: measurement }
+
+  - name: Grid
+    items:
+      - { key: bus_voltage, name: Bus voltage, address: 500, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, entity_category: diagnostic, enabled: false }
+      - { key: insulation_resistance, name: Insulation resistance, address: 502, unit: "kΩ", state_class: measurement, entity_category: diagnostic, enabled: false, icon: "mdi:omega" }
+      - { key: leakage_current, name: Leakage current, address: 503, unit: mA, device_class: current, state_class: measurement, entity_category: diagnostic, enabled: false }
+      - { key: grid_voltage, name: Grid voltage, address: 507, scale: 0.1, unit: V, device_class: voltage, state_class: measurement }
+      - { key: inverter_current, name: Inverter current, address: 510, type: s16, scale: 0.01, unit: A, device_class: current, state_class: measurement }
+      - { key: grid_frequency, name: Grid frequency, address: 513, scale: 0.01, unit: Hz, device_class: frequency, state_class: measurement }
+      - { key: inverter_power, name: Inverter power, address: 522, type: s32, unit: W, device_class: power, state_class: measurement }
+      - { key: inverter_reactive_power, name: Inverter reactive power, address: 524, type: s32, unit: var, device_class: reactive_power, state_class: measurement, enabled: false }
+      - { key: inverter_power_factor, name: Inverter power factor, address: 526, type: s16, scale: 0.001, device_class: power_factor, state_class: measurement, enabled: false }
+      - { key: inverter_apparent_power, name: Inverter apparent power, address: 527, type: u32, unit: VA, device_class: apparent_power, state_class: measurement, enabled: false }
+      - { key: grid_power, name: Grid power, address: 535, type: s32, unit: W, device_class: power, state_class: measurement, icon: "mdi:transmission-tower", description: "Positive = export, negative = import" }
+      - { key: grid_reactive_power, name: Grid reactive power, address: 537, type: s32, unit: var, device_class: reactive_power, state_class: measurement, enabled: false }
+      - { key: load_power, name: Load power, address: 547, type: s32, unit: W, device_class: power, state_class: measurement, icon: "mdi:home-lightning-bolt" }
+
+  - name: Backup
+    items:
+      - { key: eps_voltage, name: Backup voltage, address: 1503, scale: 0.1, unit: V, device_class: voltage, state_class: measurement }
+      - { key: eps_current, name: Backup current, address: 1506, type: s16, scale: 0.01, unit: A, device_class: current, state_class: measurement }
+      - { key: eps_frequency, name: Backup frequency, address: 1509, scale: 0.01, unit: Hz, device_class: frequency, state_class: measurement, enabled: false }
+      - { key: eps_power, name: Backup power, address: 1513, type: s32, unit: W, device_class: power, state_class: measurement, icon: "mdi:power-plug-battery" }
+      - { key: eps_apparent_power, name: Backup apparent power, address: 1517, type: u32, unit: VA, device_class: apparent_power, state_class: measurement, enabled: false }
+      - { key: gen_voltage, name: Generator voltage, address: 1521, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, enabled: false }
+      - { key: gen_power, name: Generator power, address: 1530, type: s32, unit: W, device_class: power, state_class: measurement, enabled: false }
+
+  - name: Battery
+    items:
+      - key: battery_state
+        name: Battery state
+        address: 2000
+        device_class: enum
+        icon: "mdi:battery-sync"
+        lookup: { 0: No battery, 1: Fault, 2: Sleep, 3: Start, 4: Charging, 5: Discharging, 6: "Off", 7: Wake up }
+      - { key: battery_temperature, name: Battery temperature, address: 2001, type: s16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement }
+      - { key: battery_soc, name: Battery SOC, address: 2002, unit: "%", device_class: battery, state_class: measurement }
+      - { key: battery_soh, name: Battery SOH, address: 2003, unit: "%", state_class: measurement, icon: "mdi:battery-heart-variant" }
+      - { key: battery_voltage, name: Battery voltage, address: 2004, scale: 0.1, unit: V, device_class: voltage, state_class: measurement }
+      - { key: battery_current, name: Battery current, address: 2005, type: s16, scale: 0.01, unit: A, device_class: current, state_class: measurement, description: "Positive = discharging" }
+      - { key: battery_power, name: Battery power, address: 2007, type: s32, unit: W, device_class: power, state_class: measurement, description: "Positive = discharging, negative = charging" }
+
+  - name: Status
+    items:
+      - key: running_state
+        name: Running state
+        address: 2500
+        device_class: enum
+        icon: "mdi:state-machine"
+        lookup:
+          0: Initialising
+          1: Standby
+          2: Starting
+          3: On grid
+          4: Off grid
+          5: Generator
+          6: Grid to off-grid
+          7: Off-grid to grid
+          8: Power failure handling
+          9: Shutdown
+          10: Fault
+          11: Upgrading
+          12: Aging
+          13: Open loop
+          14: Sampling calibration
+      - { key: power_limit_mode, name: Power limit reason, address: 2501, type: u32, entity_category: diagnostic, enabled: false, icon: "mdi:speedometer-slow" }
+      - { key: inverter_temperature, name: Inverter temperature, address: 2514, type: s16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement }
+      - { key: transformer_temperature, name: Transformer temperature, address: 2515, type: s16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, enabled: false }
+      - { key: temperature_1, name: Temperature 1, address: 2516, type: s16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, enabled: false }
+      - { key: temperature_2, name: Temperature 2, address: 2517, type: s16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, enabled: false }
+      - { key: faults, name: Faults and alarms, address: 3000, type: faults, count: 28, icon: "mdi:alert-circle-outline", description: "Active fault/alarm codes from input registers 3000-3027" }
+
+  - name: Energy
+    interval: 60
+    items:
+      - { key: today_export, name: Today energy export, address: 1002, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing }
+      - { key: today_import, name: Today energy import, address: 1003, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing }
+      - { key: today_load, name: Today load consumption, address: 1004, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing }
+      - { key: today_production, name: Today PV production, address: 1006, type: u32, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, icon: "mdi:solar-power" }
+      - { key: today_pv1_production, name: Today PV1 production, address: 1008, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, enabled: false }
+      - { key: today_pv2_production, name: Today PV2 production, address: 1009, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, enabled: false }
+      - { key: total_export, name: Total energy export, address: 1018, type: u32, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing }
+      - { key: total_import, name: Total energy import, address: 1020, type: u32, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing }
+      - { key: total_load, name: Total load consumption, address: 1022, type: u32, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing }
+      - { key: total_production, name: Total PV production, address: 1026, type: u32, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, icon: "mdi:solar-power" }
+      - { key: today_eps_discharge, name: Today backup energy, address: 1519, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, enabled: false }
+      - { key: total_eps_discharge, name: Total backup energy, address: 1537, type: u32, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, enabled: false }
+      - { key: today_battery_charge, name: Today battery charge, address: 2009, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, icon: "mdi:battery-plus" }
+      - { key: today_battery_discharge, name: Today battery discharge, address: 2010, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, icon: "mdi:battery-minus" }
+      - { key: total_battery_charge, name: Total battery charge, address: 2011, type: u32, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, icon: "mdi:battery-plus" }
+      - { key: total_battery_discharge, name: Total battery discharge, address: 2013, type: u32, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, icon: "mdi:battery-minus" }
+
+  - name: Device info
+    interval: 3600
+    entity_category: diagnostic
+    items:
+      - key: grid_code
+        name: Grid code
+        address: 49
+        device_class: enum
+        icon: "mdi:earth"
+        lookup:
+          0: "Com-50Hz"
+          1: "Com-60Hz"
+          2: "China"
+          3: "Japan-50"
+          4: "Japan-60"
+          5: "US_240S"
+          6: "US_240D"
+          7: "US_208S"
+          8: "US_208D"
+          9: "Australia"
+          10: "UK_G99"
+          11: "UK_G98"
+          12: "DE"
+          13: "DE_BDEW"
+          14: "France"
+          15: "Fra-IL50Hz"
+          16: "Fra-IL60Hz"
+          17: "Poland"
+          18: "Italy"
+          19: "ThailandME"
+          20: "ThailandPE"
+          21: "India"
+          22: "SouthKorea"
+          23: "Philippin"
+          24: "DPRK"
+          25: "Malaysia"
+          26: "Cyprus"
+          27: "Holland"
+          28: "EN50549-1"
+          29: "Spain"
+          30: "Greece"
+          31: "Hungary"
+          32: "Portugal"
+          33: "Belgium"
+          34: "Denmark"
+          35: "Estonia"
+          36: "Moldova"
+          37: "Slovak"
+          38: "Sweden"
+          39: "Austria"
+          40: "Bulgaria"
+          41: "Croatia"
+          42: "Ukraine"
+          43: "S.Africa"
+          44: "Mauritius"
+          45: "Israel"
+          46: "Mexico"
+          47: "Brazil"
+          48: "SriLanka"
+          49: "Chile"
+          50: "CONNERA"
+          51: "ComL 50Hz"
+          52: "ComL 60Hz"
+          53: "MX"
+          54: "JP 50Hz"
+          55: "JP 60Hz"
+          56: "US"
+          57: "CA"
+          58: "TW"
+          59: "HK"
+          60: "NO"
+          61: "BH"
+          62: "NI"
+          63: "GT"
+          64: "SA"
+          65: "KR"
+          66: "KH"
+          67: "PH"
+          68: "VN"
+          69: "LB"
+          70: "EC"
+          71: "BR"
+          72: "BB"
+          73: "BS"
+          74: "JM"
+          75: "CU"
+          76: "DM"
+          77: "BM"
+          78: "HN"
+          79: "BZ"
+          80: "VE"
+          81: "PR"
+          82: "BO"
+          83: "CO"
+          84: "CR"
+          85: "HT"
+          86: "GY"
+          87: "SV"
+          88: "GU"
+          89: "SR"
+          90: "ES"
+          91: "MA"
+          92: "LY"
+          93: "ML"
+          94: "SN"
+          95: "LR"
+          96: "CONNERA"
+          97: "CN"
+          151: "ComH 50Hz"
+          152: "ComH 60Hz"
+          153: "TW"
+          154: "PH"
+          155: "SA"
+          156: "FI"
+          157: "NL"
+          158: "NO"
+          159: "CH"
+          160: "CZ"
+          161: "CA"
+          162: "US"
+          163: "BZ"
+          164: "CR"
+          165: "DM"
+          166: "HN"
+          167: "JM"
+          168: "MX"
+          169: "PY"
+          170: "PE"
+          171: "CN"
+          172: "EC"
+          173: "PA"
+          251: "Ireland"
+          252: "Lithuania"
+          253: "Slovenia"
+          254: "Latvia"
+          255: "IEC 61727"
+          256: "Colombia"
+          257: "Romania"
+          258: "Norway"
+      - { key: battery_brand_reported, name: Battery brand, address: 3001, code: 0x03, icon: "mdi:battery-unknown",
+          lookup: { 0: Afore, 1: PYLON, 2: IVY, 3: JBS, 4: Taoke, 5: HSD, 6: Taisu, 7: Rita, 8: Soluna, 9: HYS, 10: Wanke, 11: SunWoda, 12: Sunplus, 13: Dyness, 14: UZ, 15: Pytes, 16: Vision, 17: Aoboet, 18: Taico, 19: CALB, 20: Oliter, 21: Apollo, 22: SolarWatt, 23: Flash, 24: Tectronic, 25: FEB, 26: CFE, 27: ATVT, 28: Homenergon, 29: Ampace, 30: Voltsmile, 31: Livoltek, 32: Vestwood, 33: Johnray, 34: HuaXing, 35: Austa, 36: ZRGP, 37: Dowell, 38: RK, 39: Hanersun, 40: AlpSolarr, 41: DMEGC, 42: Genixgreen, 43: HaierNAHUI, 44: San Rase, 45: FZSoNick, 46: KNYEE, 47: Hailei, 48: Svolt, 49: Afore_H, 50: OthPL } }
+      - key: battery_type
+        name: Battery type
+        address: 3000
+        code: 0x03
+        icon: "mdi:battery"
+        lookup: { 0: No battery, 1: Lithium, 2: Lead-acid, 3: Simulated }
+      - { key: battery_capacity, name: Battery capacity, address: 3003, code: 0x03, scale: 0.1, unit: Ah, icon: "mdi:battery-high" }
+      - key: meter_type
+        name: Meter type
+        address: 211
+        code: 0x03
+        icon: "mdi:meter-electric"
+        lookup: { 0: No meter, 1: CT, 2: Meter, 3: Dual CT, 4: Dual meter, 5: CT + meter, 6: Meter + CT }
+
+  # ---------------------------------------------------------------- settings
+  # Holding registers. Everything below is read every 5 minutes and after each write.
+  - name: Work mode
+    interval: 300
+    entity_category: config
+    items:
+      - key: ems_mode
+        name: EMS mode
+        address: 2500
+        platform: select
+        icon: "mdi:home-battery"
+        lookup:
+          0: Self use
+          1: Charge first
+          2: Export first
+          3: Battery maintenance
+          4: Command mode
+          5: External EMS
+          6: Peak shaving
+          7: Imbalance compensation
+          8: Q compensation
+      - { key: battery_charge_discharge, name: Battery charge/discharge command, address: 2501, platform: switch, value_on: 0xAA, value_off: 0xBB, icon: "mdi:battery-charging", description: "Only used in Command mode" }
+      - { key: battery_power_command, name: Battery power command, address: 2502, type: s32, platform: number, unit: W, device_class: power, min: -6000, max: 6000, step: 50, description: "Command mode: >0 discharge, <0 charge (check sign on your unit)" }
+      - { key: eps_enable, name: Backup (EPS) output, address: 206, type: u32, bit: 3, platform: switch, icon: "mdi:power-plug-battery" }
+      - { key: timed_ac_charge_enable, name: Timed AC charging, address: 206, type: u32, bit: 4, platform: switch, icon: "mdi:battery-clock" }
+      - { key: timed_charge_enable, name: Timed forced charging, address: 206, type: u32, bit: 5, platform: switch, icon: "mdi:battery-clock" }
+      - { key: timed_discharge_enable, name: Timed forced discharging, address: 206, type: u32, bit: 6, platform: switch, icon: "mdi:battery-clock-outline" }
+      - { key: timed_forbid_discharge_enable, name: Timed discharge block, address: 206, type: u32, bit: 16, platform: switch, icon: "mdi:battery-lock" }
+      - { key: eco_enable, name: ECO mode, address: 206, type: u32, bit: 23, platform: switch, enabled: false, icon: "mdi:leaf" }
+
+  - name: Battery settings
+    interval: 300
+    entity_category: config
+    items:
+      - { key: ac_charge_power, name: AC charge power, address: 2504, platform: number, scale: 0.1, unit: "%", min: 0, max: 100, step: 1 }
+      - { key: ac_charge_max_soc, name: AC charge max SOC, address: 2505, platform: number, scale: 0.1, unit: "%", min: 0, max: 100, step: 1 }
+      - { key: forced_discharge_min_soc, name: Forced discharge min SOC, address: 2506, platform: number, scale: 0.1, unit: "%", min: 0, max: 100, step: 1 }
+      - { key: forced_charge_power, name: Forced charge power, address: 2507, platform: number, scale: 0.1, unit: "%", min: 0, max: 100, step: 1 }
+      - { key: forced_discharge_power, name: Forced discharge power, address: 2508, platform: number, scale: 0.1, unit: "%", min: 0, max: 100, step: 1 }
+      - { key: forced_charge_max_soc, name: Forced charge max SOC, address: 2548, platform: number, scale: 0.1, unit: "%", min: 0, max: 100, step: 1 }
+      - { key: battery_max_soc, name: Battery max SOC, address: 3005, platform: number, scale: 0.1, unit: "%", min: 0, max: 100, step: 1 }
+      - { key: battery_min_soc, name: Battery min SOC, address: 3006, platform: number, scale: 0.1, unit: "%", min: 0, max: 100, step: 1 }
+      - { key: ongrid_min_soc, name: On-grid min SOC, address: 3036, platform: number, scale: 0.1, unit: "%", min: 0, max: 100, step: 1 }
+      - { key: battery_max_charge_current, name: Battery max charge current, address: 3009, platform: number, scale: 0.01, unit: A, device_class: current, min: 5, max: 500, step: 1, enabled: false }
+      - { key: battery_max_discharge_current, name: Battery max discharge current, address: 3010, platform: number, scale: 0.01, unit: A, device_class: current, min: 5, max: 500, step: 1, enabled: false }
+
+  - name: Grid settings
+    interval: 300
+    entity_category: config
+    items:
+      - { key: output_power_limit, name: Active power limit, address: 1502, platform: number, scale: 0.1, unit: "%", min: 0, max: 100, step: 1, enabled: false }
+      - { key: feed_in_limit, name: Grid export limit, address: 2039, type: s32, platform: number, unit: W, device_class: power, min: 0, max: rated_power, step: 100, enabled: false,
+          description: "v1.4 protocol: watts. Older T6 firmware used a 0.1 % ratio here - check the protocol version sensor before enabling." }
+      - { key: restart, name: Restart inverter, address: 527, type: u32, platform: button, press: 0x08, enabled: false, icon: "mdi:restart" }
+
+  - name: Schedule
+    interval: 300
+    entity_category: config
+    type: hm
+    platform: time
+    items:
+      - { key: ac_charge_1_start, name: AC charge 1 start, address: 2509 }
+      - { key: ac_charge_1_end, name: AC charge 1 end, address: 2510 }
+      - { key: ac_charge_2_start, name: AC charge 2 start, address: 2511 }
+      - { key: ac_charge_2_end, name: AC charge 2 end, address: 2512 }
+      - { key: ac_charge_3_start, name: AC charge 3 start, address: 2513 }
+      - { key: ac_charge_3_end, name: AC charge 3 end, address: 2514 }
+      - { key: ac_charge_4_start, name: AC charge 4 start, address: 2515 }
+      - { key: ac_charge_4_end, name: AC charge 4 end, address: 2516 }
+      - { key: forced_charge_1_start, name: Forced charge 1 start, address: 2517 }
+      - { key: forced_charge_1_end, name: Forced charge 1 end, address: 2518 }
+      - { key: forced_charge_2_start, name: Forced charge 2 start, address: 2519, enabled: false }
+      - { key: forced_charge_2_end, name: Forced charge 2 end, address: 2520, enabled: false }
+      - { key: forced_charge_3_start, name: Forced charge 3 start, address: 2521, enabled: false }
+      - { key: forced_charge_3_end, name: Forced charge 3 end, address: 2522, enabled: false }
+      - { key: forced_charge_4_start, name: Forced charge 4 start, address: 2523, enabled: false }
+      - { key: forced_charge_4_end, name: Forced charge 4 end, address: 2524, enabled: false }
+      - { key: forced_discharge_1_start, name: Forced discharge 1 start, address: 2525 }
+      - { key: forced_discharge_1_end, name: Forced discharge 1 end, address: 2526 }
+      - { key: forced_discharge_2_start, name: Forced discharge 2 start, address: 2527, enabled: false }
+      - { key: forced_discharge_2_end, name: Forced discharge 2 end, address: 2528, enabled: false }
+      - { key: forced_discharge_3_start, name: Forced discharge 3 start, address: 2529, enabled: false }
+      - { key: forced_discharge_3_end, name: Forced discharge 3 end, address: 2530, enabled: false }
+      - { key: forced_discharge_4_start, name: Forced discharge 4 start, address: 2531, enabled: false }
+      - { key: forced_discharge_4_end, name: Forced discharge 4 end, address: 2532, enabled: false }
+      - { key: forbid_discharge_1_start, name: Discharge block 1 start, address: 2533 }
+      - { key: forbid_discharge_1_end, name: Discharge block 1 end, address: 2534 }
+      - { key: forbid_discharge_2_start, name: Discharge block 2 start, address: 2535, enabled: false }
+      - { key: forbid_discharge_2_end, name: Discharge block 2 end, address: 2536, enabled: false }
+      - { key: forbid_discharge_3_start, name: Discharge block 3 start, address: 2537, enabled: false }
+      - { key: forbid_discharge_3_end, name: Discharge block 3 end, address: 2538, enabled: false }
+      - { key: forbid_discharge_4_start, name: Discharge block 4 start, address: 2539, enabled: false }
+      - { key: forbid_discharge_4_end, name: Discharge block 4 end, address: 2540, enabled: false }
