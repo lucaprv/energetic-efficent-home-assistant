@@ -1,0 +1,13 @@
+{
+  "domain": "fortis",
+  "name": "Fortis / Afore Inverter",
+  "codeowners": ["@lucaprv"],
+  "config_flow": true,
+  "documentation": "https://github.com/lucaprv/energetic-efficent-home-assistant",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/lucaprv/energetic-efficent-home-assistant/issues",
+  "loggers": ["custom_components.fortis.pyfortis"],
+  "requirements": ["pyserial-asyncio-fast>=0.11"],
+  "version": "0.1.0"
+}

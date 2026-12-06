@@ -1,0 +1,112 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect the inverter",
+        "description": "How is Home Assistant connected to the inverter?",
+        "menu_options": {
+          "solarman": "Solarman Wi-Fi/LAN logger (V5, port 8899)",
+          "serial": "RS485 cable (USB adapter, Modbus RTU)",
+          "rtu_over_tcp": "RS485-to-Ethernet/Wi-Fi adapter (RTU over TCP)",
+          "modbus_tcp": "Modbus TCP gateway"
+        }
+      },
+      "solarman": {
+        "title": "Solarman Wi-Fi/LAN logger (V5, port 8899)",
+        "description": "Local connection to the data logger plugged into the inverter. The logger serial number is on its label; leave it empty to try automatic discovery.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "logger_serial": "Logger serial number",
+          "slave": "Modbus address",
+          "profile": "Register profile",
+          "controls": "Enable controls (write)"
+        },
+        "data_description": {
+          "host": "IP address of the logger / adapter",
+          "logger_serial": "10-digit number printed on the Solarman logger (not the inverter serial)",
+          "slave": "Inverter Modbus slave id, usually 1",
+          "profile": "afore_hybrid_1p.yaml for single-phase hybrids such as Fortis FRT-6M-SLP",
+          "controls": "Create entities that change inverter settings (work mode, charge schedule, limits). Off = read only."
+        }
+      },
+      "serial": {
+        "title": "RS485 cable (USB adapter, Modbus RTU)",
+        "description": "Modbus RTU through a USB-RS485 adapter wired to the inverter's RS485/COM port (A/B). Afore default: 9600 8N1, address 1.",
+        "data": {
+          "device": "Serial port",
+          "baudrate": "Baud rate",
+          "parity": "Parity",
+          "stopbits": "Stop bits",
+          "slave": "Modbus address",
+          "profile": "Register profile",
+          "controls": "Enable controls (write)"
+        },
+        "data_description": {
+          "device": "e.g. /dev/serial/by-id/usb-... or /dev/ttyUSB0",
+          "slave": "Inverter Modbus slave id, usually 1",
+          "profile": "afore_hybrid_1p.yaml for single-phase hybrids such as Fortis FRT-6M-SLP",
+          "controls": "Create entities that change inverter settings (work mode, charge schedule, limits). Off = read only."
+        }
+      },
+      "rtu_over_tcp": {
+        "title": "RS485-to-Ethernet/Wi-Fi adapter (RTU over TCP)",
+        "description": "Transparent RS485 adapter (e.g. Elfin EW11, USR-TCP232) passing raw Modbus RTU frames.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "slave": "Modbus address",
+          "profile": "Register profile",
+          "controls": "Enable controls (write)"
+        },
+        "data_description": {
+          "host": "IP address of the logger / adapter",
+          "slave": "Inverter Modbus slave id, usually 1",
+          "profile": "afore_hybrid_1p.yaml for single-phase hybrids such as Fortis FRT-6M-SLP",
+          "controls": "Create entities that change inverter settings (work mode, charge schedule, limits). Off = read only."
+        }
+      },
+      "modbus_tcp": {
+        "title": "Modbus TCP gateway",
+        "description": "RS485 gateway configured in Modbus TCP mode (port 502).",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "slave": "Modbus address",
+          "profile": "Register profile",
+          "controls": "Enable controls (write)"
+        },
+        "data_description": {
+          "host": "IP address of the logger / adapter",
+          "slave": "Inverter Modbus slave id, usually 1",
+          "profile": "afore_hybrid_1p.yaml for single-phase hybrids such as Fortis FRT-6M-SLP",
+          "controls": "Create entities that change inverter settings (work mode, charge schedule, limits). Off = read only."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the inverter: check IP/port, logger serial or wiring.",
+      "no_data": "Connected, but the inverter returned no identification data.",
+      "serial_not_found": "Logger not found automatically: enter its serial number.",
+      "unknown": "Unexpected error"
+    },
+    "abort": {
+      "already_configured": "This inverter is already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "scan_interval": "Polling interval (seconds)",
+          "controls": "Enable controls (write)"
+        },
+        "data_description": {
+          "scan_interval": "Live values. Energy counters every 60 s, settings every 5 minutes.",
+          "controls": "Create entities that change inverter settings (work mode, charge schedule, limits). Off = read only."
+        }
+      }
+    }
+  }
+}
