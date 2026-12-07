@@ -25,21 +25,40 @@ async def inverter():
     server.close()
 
 
-async def _setup(hass, port, controls=True):
+@pytest.fixture(autouse=True)
+def no_discovery(monkeypatch):
+    """No UDP discovery in tests; individual tests can override the answer."""
+    found = []
+
+    async def fake_discover(target, timeout=1.5):
+        return list(found)
+
+    monkeypatch.setattr("custom_components.fortis.config_flow.discover", fake_discover)
+    return found
+
+
+async def _start_solarman(hass, port):
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
     assert result["type"] is FlowResultType.MENU
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "solarman"})
-    assert result["type"] is FlowResultType.FORM
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == "solarman"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": "127.0.0.1", "port": port})
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == "solarman_logger"
+    return result
+
+
+def _default(result, key):
+    for field in result["data_schema"].schema:
+        if field == key:
+            return field.default() if callable(field.default) else field.default
+    raise KeyError(key)
+
+
+async def _setup(hass, port, controls=True):
+    result = await _start_solarman(hass, port)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        {
-            "host": "127.0.0.1",
-            "port": port,
-            "logger_serial": 2712345678,
-            "slave": 1,
-            "profile": "afore_hybrid_1p.yaml",
-            "controls": controls,
-        },
+        {"logger_serial": "2712345678", "slave": 1, "profile": "afore_hybrid_1p.yaml", "controls": controls},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY, result
     await hass.async_block_till_done()
@@ -111,3 +130,30 @@ async def test_cannot_connect(hass):
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_logger_serial_is_asked_and_validated(hass, inverter):
+    _, port = inverter
+    result = await _start_solarman(hass, port)
+    assert _default(result, "logger_serial") == ""
+    assert result["description_placeholders"]["discovery"] == "❌"
+    common = {"slave": 1, "profile": "afore_hybrid_1p.yaml", "controls": False}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"logger_serial": "abc", **common})
+    assert result["errors"] == {"logger_serial": "invalid_serial"}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"logger_serial": "1234", **common})
+    assert result["errors"] == {"base": "cannot_connect_solarman"}  # wrong serial: logger stays silent
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"logger_serial": "2712345678", **common}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"]["logger_serial"] == 2712345678
+
+
+async def test_discovered_serial_is_prefilled(hass, inverter, no_discovery):
+    from custom_components.fortis.pyfortis.discovery import Logger
+
+    _, port = inverter
+    no_discovery.append(Logger("127.0.0.1", "AA:BB:CC:DD:EE:FF", 2712345678))
+    result = await _start_solarman(hass, port)
+    assert _default(result, "logger_serial") == "2712345678"
+    assert "2712345678" in result["description_placeholders"]["discovery"]

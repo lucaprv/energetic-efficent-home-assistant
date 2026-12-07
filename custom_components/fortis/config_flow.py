@@ -75,6 +75,8 @@ class FortisConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         self._profiles: list[str] = []
+        self._solarman: dict[str, Any] = {}
+        self._discovered_serial: int | None = None
 
     @staticmethod
     @callback
@@ -118,36 +120,69 @@ class FortisConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_create_entry(title=title, data=data), None
 
     async def async_step_solarman(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        errors: dict[str, str] = {}
-        profiles = await self._profiles_list()
+        """Step 1 of 2: logger address. The serial number is asked in the next step."""
         if user_input is not None:
-            data = {CONF_TRANSPORT: TRANSPORT_SOLARMAN, **user_input}
-            if not data.get(CONF_LOGGER_SERIAL):
-                found = await discover(data[CONF_HOST])
-                if found:
-                    data[CONF_LOGGER_SERIAL] = found[0].serial
-                else:
-                    errors[CONF_LOGGER_SERIAL] = "serial_not_found"
-            if not errors:
-                data[CONF_LOGGER_SERIAL] = int(data[CONF_LOGGER_SERIAL])
-                result, error = await self._validate_and_create(data)
-                if result:
-                    return result
-                errors["base"] = error or "unknown"
-        defaults = user_input or {}
+            self._solarman = {CONF_TRANSPORT: TRANSPORT_SOLARMAN, **user_input}
+            self._discovered_serial = await self._discover_serial(user_input[CONF_HOST])
+            return await self.async_step_solarman_logger()
+        defaults = self._solarman
         schema = vol.Schema(
             {
                 vol.Required(CONF_HOST, default=defaults.get(CONF_HOST, "")): str,
                 vol.Required(CONF_PORT, default=defaults.get(CONF_PORT, DEFAULT_PORTS[TRANSPORT_SOLARMAN])): vol.Coerce(
                     int
                 ),
-                vol.Optional(
-                    CONF_LOGGER_SERIAL, description={"suggested_value": defaults.get(CONF_LOGGER_SERIAL)}
-                ): vol.Coerce(int),
+            }
+        )
+        return self.async_show_form(step_id="solarman", data_schema=schema)
+
+    async def _discover_serial(self, host: str) -> int | None:
+        """Ask the logger for its serial (UDP 48899): unicast to the host first, then broadcast."""
+        for target in (host, "255.255.255.255"):
+            try:
+                found = await discover(target)
+            except OSError as err:
+                _LOGGER.debug("Logger discovery towards %s failed: %r", target, err)
+                continue
+            match = [f for f in found if f.ip == host] or (found if target == host else [])
+            if match:
+                _LOGGER.debug("Logger %s answered discovery with serial %s", host, match[0].serial)
+                return match[0].serial
+        _LOGGER.info("Solarman logger at %s did not answer discovery; asking for the serial number", host)
+        return None
+
+    async def async_step_solarman_logger(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Step 2 of 2: logger serial number (prefilled when discovery found it), slave, profile."""
+        errors: dict[str, str] = {}
+        profiles = await self._profiles_list()
+        if user_input is not None:
+            serial = str(user_input.get(CONF_LOGGER_SERIAL, "")).strip()
+            if not serial.isdigit() or not 0 < int(serial) <= 0xFFFFFFFF:
+                errors[CONF_LOGGER_SERIAL] = "invalid_serial"
+            else:
+                data = {**self._solarman, **user_input, CONF_LOGGER_SERIAL: int(serial)}
+                result, error = await self._validate_and_create(data)
+                if result:
+                    return result
+                errors["base"] = "cannot_connect_solarman" if error == "cannot_connect" else (error or "unknown")
+        defaults = user_input or {}
+        serial_default = str(defaults.get(CONF_LOGGER_SERIAL) or self._discovered_serial or "")
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_LOGGER_SERIAL, default=serial_default): selector.TextSelector(),
                 **_common_fields(profiles, defaults),
             }
         )
-        return self.async_show_form(step_id="solarman", data_schema=schema, errors=errors)
+        if self._discovered_serial:
+            discovery = f"✅ {self._discovered_serial}"
+        else:
+            discovery = "❌"
+        return self.async_show_form(
+            step_id="solarman_logger",
+            data_schema=schema,
+            errors=errors,
+            description_placeholders={"host": self._solarman[CONF_HOST], "discovery": discovery},
+        )
 
     async def _tcp_step(self, kind: str, user_input: dict[str, Any] | None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
