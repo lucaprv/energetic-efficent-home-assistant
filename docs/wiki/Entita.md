@@ -19,7 +19,7 @@ Prese dalla tabella registri Afore:
 | `Battery power`, `Battery current` | scarica | carica |
 
 Se nella dashboard o nelle automazioni ti serve il segno opposto, crea un sensore template
-(esempio in [Dashboard Energia](Dashboard-Energia#potenze-con-segno-separato)).
+(esempio in [Custom Sensors](Custom-Sensors#potenze-con-segno-separato)).
 
 ## Guasti e allarmi
 

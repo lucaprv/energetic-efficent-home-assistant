@@ -19,26 +19,28 @@ Benvenuto nella wiki dell'integrazione **Fortis / Afore Inverter**: un'integrazi
 
 | Voglio… | Pagina |
 |---|---|
+| Sapere se il mio inverter è supportato | [Supported Devices](Supported-Devices) |
 | Capire quale collegamento usare e come cablarlo | [Collegamento all'inverter](Collegamento-all-inverter) |
 | Installare l'integrazione | [Installazione](Installazione) |
 | Aggiungere l'inverter in Home Assistant | [Configurazione](Configurazione) |
 | Sapere quali sensori e controlli vengono creati | [Entità](Entita) |
+| Capire come sono chiamate le entità e accorciarne gli ID | [Naming Scheme](Naming-Scheme) |
 | Configurare la dashboard Energia | [Dashboard Energia](Dashboard-Energia) |
-| Usare i controlli e scrivere automazioni | [Controlli e automazioni](Controlli-e-automazioni) |
+| Copiare card pronte per una dashboard | [Dashboards](Dashboards) |
+| Creare sensori calcolati (autoconsumo, autonomia batteria, fasce F1/F23…) | [Custom Sensors](Custom-Sensors) |
+| Usare i controlli dell'inverter | [Controlli e automazioni](Controlli-e-automazioni) |
+| Copiare automazioni pronte | [Automations](Automations) |
 | Risolvere un problema di connessione o di valori strani | [Risoluzione dei problemi](Risoluzione-dei-problemi) |
+| Leggere le risposte alle domande più comuni | [FAQ](FAQ) |
 | Provare il collegamento dal PC, senza Home Assistant | [Strumento da riga di comando](Strumento-da-riga-di-comando) |
+| Consultare i protocolli Modbus Afore | [Documentation](Documentation) |
 | Aggiungere registri o un altro modello | [Profili dei registri](Profili-dei-registri) |
 | Contribuire al codice | [Sviluppo](Sviluppo) |
-| Leggere le risposte alle domande più comuni | [FAQ](FAQ) |
 
 ## Inverter supportati
 
-| Modello | Stato |
-|---|---|
-| Fortis FRT-6M-SLP | supportato (profilo `afore_hybrid_1p.yaml`) |
-| Afore AF3K/AF5K/AF6K-SLP (ibridi monofase, batteria bassa tensione) | supportato, stesso profilo |
-| Altri rebrand Afore ibridi monofase | dovrebbero funzionare se il registro *Inverter Type* (input 6) vale 200-299 |
-| Afore ibridi trifase, inverter di stringa (solo rete) | non ancora: serve un profilo dedicato, vedi [Profili dei registri](Profili-dei-registri) |
+Fortis FRT-6M-SLP e ibridi monofase Afore (AF3K/AF5K/AF6K-SLP e rebrand con *Inverter Type* 200-299).
+Elenco completo e come verificare il tuo modello in [Supported Devices](Supported-Devices).
 
 ## Requisiti
 
