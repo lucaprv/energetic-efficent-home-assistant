@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" alt="Energetic Efficiency" width="128"></p>
+
 # Fortis / Afore Inverter per Home Assistant
 
 Integrazione custom (installabile da HACS) per leggere e comandare in locale gli inverter ibridi
@@ -22,7 +24,9 @@ Sono supportati due modi di collegamento, più due varianti su rete:
    In alternativa copia `custom_components/fortis` nella cartella `config/custom_components/`.
 2. Riavvia Home Assistant.
 3. *Impostazioni → Dispositivi e servizi → Aggiungi integrazione → Fortis / Afore Inverter*, scegli il tipo di collegamento.
-   - Solarman: se lasci vuoto il seriale del logger, l'integrazione prova a scoprirlo da sola (UDP 48899).
+   - Solarman: prima inserisci IP e porta del logger, poi il numero di serie del logger (cifre sull'etichetta del
+     logger, non il seriale dell'inverter). Se il logger risponde alla ricerca automatica (UDP 48899) il campo è già
+     compilato.
    - *Abilita controlli* è spento di default: l'integrazione resta in sola lettura finché non lo attivi
      (anche dopo, da *Configura*).
 
@@ -72,6 +76,7 @@ python tools/fortis_cli.py -v ...                                         # most
 custom_components/fortis/
   __init__.py, coordinator.py, config_flow.py, entity.py   integrazione Home Assistant
   sensor.py select.py number.py switch.py time.py button.py
+  brand/                                                    icona e logo mostrati da Home Assistant (2026.3+)
   profiles/afore_hybrid_1p.yaml                             mappa registri (vedi profiles/README.md)
   pyfortis/                                                 libreria indipendente da HA
     modbus.py      PDU, CRC, frame RTU e TCP

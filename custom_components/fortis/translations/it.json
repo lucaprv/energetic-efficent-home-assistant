@@ -13,17 +13,25 @@
       },
       "solarman": {
         "title": "Datalogger Solarman Wi-Fi/LAN (V5, porta 8899)",
-        "description": "Connessione locale al datalogger inserito nell'inverter. Il numero di serie del logger è sull'etichetta; lascialo vuoto per provare la ricerca automatica.",
+        "description": "Connessione locale al datalogger Solarman inserito nell'inverter. Al passo successivo ti chiedo il numero di serie del logger.",
         "data": {
           "host": "Host",
-          "port": "Porta",
+          "port": "Porta"
+        },
+        "data_description": {
+          "host": "Indirizzo IP del logger / adattatore"
+        }
+      },
+      "solarman_logger": {
+        "title": "Numero di serie del logger Solarman",
+        "description": "Logger su {host}. Ricerca automatica: {discovery}\n\nControlla o inserisci il numero di serie del logger (cifre stampate sull'etichetta del logger). Non è il seriale dell'inverter.",
+        "data": {
           "logger_serial": "Numero di serie del logger",
           "slave": "Indirizzo Modbus",
           "profile": "Profilo registri",
           "controls": "Abilita controlli (scrittura)"
         },
         "data_description": {
-          "host": "Indirizzo IP del logger / adattatore",
           "logger_serial": "Numero a 10 cifre stampato sul logger Solarman (non il seriale dell'inverter)",
           "slave": "ID slave Modbus dell'inverter, di solito 1",
           "profile": "afore_hybrid_1p.yaml per ibridi monofase come Fortis FRT-6M-SLP",
@@ -87,8 +95,9 @@
     "error": {
       "cannot_connect": "Inverter non raggiungibile: controlla IP/porta, seriale del logger o cablaggio.",
       "no_data": "Connesso, ma l'inverter non ha restituito dati di identificazione.",
-      "serial_not_found": "Logger non trovato automaticamente: inserisci il numero di serie.",
-      "unknown": "Errore imprevisto"
+      "unknown": "Errore imprevisto",
+      "invalid_serial": "Inserisci solo le cifre del numero di serie del logger.",
+      "cannot_connect_solarman": "Il logger non risponde: controlla IP/porta e il numero di serie del logger (con un seriale sbagliato non risponde)."
     },
     "abort": {
       "already_configured": "Questo inverter è già configurato"
