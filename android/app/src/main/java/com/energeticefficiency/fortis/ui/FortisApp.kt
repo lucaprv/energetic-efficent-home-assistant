@@ -1,0 +1,111 @@
+package com.energeticefficiency.fortis.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.TableRows
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.energeticefficiency.fortis.AppViewModel
+import com.energeticefficiency.fortis.ConnState
+import com.energeticefficiency.fortis.UiState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private data class Tab(val label: String, val icon: ImageVector)
+
+private val TABS = listOf(
+    Tab("Panoramica", Icons.Filled.Dashboard),
+    Tab("Dati", Icons.Filled.TableRows),
+    Tab("Dispositivo", Icons.Filled.Info),
+)
+
+@Composable
+fun FortisApp(vm: AppViewModel) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    if (state.editingSettings) {
+        SetupScreen(state, onSave = vm::saveAndConnect, onDiscover = vm::discover, onCancel = vm::cancelEdit)
+    } else {
+        MainScaffold(state, onRefresh = vm::refresh, onSettings = vm::editSettings)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MainScaffold(state: UiState, onRefresh: () -> Unit, onSettings: () -> Unit) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(state.identity?.modelName ?: "Fortis Inverter", style = MaterialTheme.typography.titleLarge)
+                        Text(statusLine(state), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onRefresh, enabled = !state.refreshing) {
+                        if (state.refreshing) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Filled.Refresh, contentDescription = "Aggiorna")
+                        }
+                    }
+                    IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Impostazioni") }
+                },
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                TABS.forEachIndexed { index, t ->
+                    NavigationBarItem(
+                        selected = tab == index,
+                        onClick = { tab = index },
+                        icon = { Icon(t.icon, contentDescription = null) },
+                        label = { Text(t.label) },
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        val modifier = Modifier.padding(padding)
+        when (tab) {
+            0 -> DashboardScreen(state, modifier)
+            1 -> DataScreen(state, modifier)
+            else -> DeviceScreen(state, onSettings, modifier)
+        }
+    }
+}
+
+private fun statusLine(state: UiState): String {
+    val time = state.lastUpdate?.let { SimpleDateFormat("HH:mm:ss", Locale.ITALY).format(Date(it)) }
+    return when (val c = state.conn) {
+        ConnState.Idle -> "In attesa"
+        ConnState.Connecting -> "Connessione a ${state.config.host}…"
+        ConnState.Connected -> "Collegato · aggiornato alle $time"
+        is ConnState.Error -> if (time != null) "Errore di comunicazione · ultimo dato alle $time" else "Non collegato"
+    }
+}
