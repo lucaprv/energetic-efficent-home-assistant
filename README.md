@@ -8,6 +8,8 @@ Integrazione custom (installabile da HACS) per leggere e comandare in locale gli
 📖 Guida completa (collegamento, configurazione, entità, automazioni, risoluzione dei problemi) nella
 **[wiki](https://github.com/lucaprv/energetic-efficent-home-assistant/wiki)**.
 
+📱 C'è anche un'**app Android** che legge l'inverter direttamente, senza Home Assistant: vedi [android/README.md](android/README.md).
+
 Sono supportati due modi di collegamento, più due varianti su rete:
 
 | Collegamento | Cosa serve | Porta |

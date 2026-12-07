@@ -1,0 +1,54 @@
+# App Android Fortis Inverter
+
+App per telefono che legge l'inverter **direttamente** sulla rete locale, senza Home Assistant e senza cloud.
+Usa lo stesso profilo registri dell'integrazione (`custom_components/fortis/profiles/afore_hybrid_1p.yaml`).
+
+## Installazione
+
+1. Dal telefono apri la pagina **Releases** del repository e scarica l'ultimo `fortis-inverter-<n>.apk`
+   (le pull request pubblicano un'anteprima nella pre-release *android-preview*).
+2. Aprilo e consenti l'installazione da origini sconosciute quando Android lo chiede.
+3. Le versioni successive si installano sopra la precedente, senza perdere le impostazioni.
+
+Serve Android 8.0 o superiore.
+
+## Collegamento
+
+| Scelta nell'app | Hardware | Porta |
+|---|---|---|
+| **Chiavetta** | Datalogger Solarman Wi-Fi/LAN (protocollo V5). Serve il numero di serie della chiavetta (10 cifre sull'etichetta). Il pulsante *Cerca* lo trova da solo se il telefono è sulla stessa rete. | 8899 |
+| **Modbus TCP** | Adattatore RS485-Ethernet/Wi-Fi in modalità Modbus TCP | 502 |
+| **RS485-TCP** | Adattatore RS485-Ethernet/Wi-Fi trasparente (Elfin EW11, USR-TCP232…), 9600 8N1 | 8899 |
+
+Il telefono deve essere sulla stessa rete dell'inverter. La chiavetta Solarman accetta poche connessioni
+contemporanee: se l'app va in timeout chiudi le altre app che la usano. L'app si collega solo mentre è aperta.
+
+## Cosa mostra
+
+- **Panoramica**: flusso di energia (fotovoltaico, rete, casa, batteria, backup), batteria, energia di oggi con
+  percentuale di autoconsumo, stato dell'inverter e guasti attivi. Aggiornamento ogni 10 secondi.
+- **Dati**: tutti i valori letti, raggruppati; i dati avanzati si attivano con l'apposito filtro.
+- **Dispositivo**: modello, numero di serie, tipo, potenza nominale, firmware, batteria e contatore.
+
+L'app è in **sola lettura**: non scrive nessun registro dell'inverter.
+
+## Sviluppo
+
+```
+cd android
+./gradlew :core:test                 # protocolli, anche end-to-end contro l'inverter simulato (serve python3 + pyyaml)
+./gradlew :app:assembleRelease       # APK (serve l'Android SDK)
+./gradlew -PcoreOnly :core:test      # senza Android SDK
+```
+
+- `core/`: Kotlin puro, port di `pyfortis` (Modbus RTU/TCP, Solarman V5, profilo YAML, client, ricerca chiavette).
+- `app/`: Jetpack Compose + Material 3.
+- `tools/fake_inverter_server.py`: avvia l'inverter simulato dei test Python, utile anche per provare l'app da
+  emulatore (`python -I android/tools/fake_inverter_server.py solarman --host 0.0.0.0 --port 8899`,
+  poi nell'app IP `10.0.2.2`, seriale `2712345678`).
+- `tools/gen_faults.py`: rigenera `core/src/main/resources/fortis/faults.tsv` da `pyfortis/faults.py`.
+- La CI (`.github/workflows/android.yml`) esegue i test, compila l'APK, lo avvia su un emulatore Android 14 contro
+  l'inverter simulato e pubblica l'APK nelle Releases.
+
+L'APK è firmato con la chiave `app/fortis-sideload.jks` presente nel repository, così ogni build aggiorna la
+precedente. Prima di una pubblicazione sul Play Store va sostituita con una chiave tenuta segreta.
