@@ -51,7 +51,9 @@ done
 sleep 2
 adb exec-out screencap -p > "$OUT/casa-demo.png"
 # scroll to the summary cards
-adb shell input swipe 500 1600 500 500 400 || true
+size=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1)
+sw=${size%x*}; sh=${size#*x}
+adb shell input swipe $((sw / 2)) $((sh * 3 / 4)) $((sw / 2)) $((sh / 5)) 600 || true
 sleep 1
 adb exec-out screencap -p > "$OUT/casa-demo-schede.png"
 # flow tab

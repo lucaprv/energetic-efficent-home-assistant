@@ -178,14 +178,14 @@ private fun HouseScene(d: Map<String, Any?>) {
         val w = maxWidth
         val density = LocalDensity.current
         val wPx = with(density) { w.toPx() }
-        val iso = Iso(s = wPx / 14f, cx = wPx * 0.40f, cy = wPx * 0.47f)
+        val iso = Iso(s = wPx / 11.5f, cx = wPx * 0.42f, cy = wPx * 0.50f)
         fun dp(o: Offset): Pair<Dp, Dp> = with(density) { o.x.toDp() to o.y.toDp() }
 
         val wires = listOf(
             Wire(listOf(t(2.2f, 3.8f, 2.75f), t(2.2f, 4.15f, 2.55f), t(2.2f, 4.15f, 1.8f)), flow(pv, true), SolarColor),
             Wire(listOf(t(1.8f, 4.15f, 1.3f), t(1.2f, 4.3f, 1.3f)), flow(battery, false), BatteryColor),
             Wire(listOf(t(2.6f, 4.15f, 1.4f), t(3.1f, 4.0f, 1.4f)), flow(load, true), HomeColor),
-            Wire(listOf(t(6f, 3.2f, 2.1f), t(8f, 2f, 3.0f)), flow(grid, true), GridColor),
+            Wire(listOf(t(W, 3.2f, 2.1f), t(8.8f, 1.6f, 3.0f)), flow(grid, true), GridColor),
         )
 
         Canvas(Modifier.fillMaxSize()) {
@@ -208,7 +208,7 @@ private fun HouseScene(d: Map<String, Any?>) {
 
             // ground plate
             poly(iso, if (night) Color(0xFF46587C) else Color(0xFFE2E9F1),
-                t(-1.2f, -1.2f, 0f), t(9.2f, -1.2f, 0f), t(9.2f, 5.6f, 0f), t(-1.2f, 5.6f, 0f))
+                t(-0.6f, -0.6f, 0f), t(9.4f, -0.6f, 0f), t(9.4f, 5.0f, 0f), t(-0.6f, 5.0f, 0f))
 
             val wallFront = if (night) Color(0xFFD9E0EC) else Color(0xFFF8FAFD)
             val wallSide = if (night) Color(0xFFB9C3D6) else Color(0xFFE2E8F0)
@@ -255,49 +255,54 @@ private fun HouseScene(d: Map<String, Any?>) {
             poly(iso, BatteryColor, t(0.45f, D + 0.6f, 0.3f), t(0.6f, D + 0.6f, 0.3f), t(0.6f, D + 0.6f, 0.3f + 1.3f * lvl), t(0.45f, D + 0.6f, 0.3f + 1.3f * lvl))
             // grid pole
             val poleColor = if (night) Color(0xFFC9D2E3) else Color(0xFF8592A6)
-            drawLine(poleColor, iso.p(8f, 2f, 0f), iso.p(8f, 2f, 3.3f), strokeWidth = 3.dp.toPx())
-            drawLine(poleColor, iso.p(7.6f, 2.4f, 3.0f), iso.p(8.4f, 1.6f, 3.0f), strokeWidth = 2.5.dp.toPx())
+            drawLine(poleColor, iso.p(8.8f, 1.6f, 0f), iso.p(8.8f, 1.6f, 3.3f), strokeWidth = 3.dp.toPx())
+            drawLine(poleColor, iso.p(8.4f, 2.0f, 3.0f), iso.p(9.2f, 1.2f, 3.0f), strokeWidth = 2.5.dp.toPx())
 
             val wireBase = if (night) Color(0x88FFFFFF) else Color(0x66FFFFFF)
             wires.forEach { wire(iso, it, phase, wireBase) }
         }
 
-        // ---- labels with leader lines
-        val labelTop = w * 0.04f
-        val solarAnchor = iso.p(2.6f, 3.0f, 3.5f)
-        val homeAnchor = iso.p(W, D / 2, H + R)
+        // ---- labels: Solare, Casa, Rete in a row at the top, Batteria at the bottom, joined by elbow lines
+        val labelTop = w * 0.03f
+        val labelLine = labelTop + 52.dp
+        val columns = listOf(w * 0.04f, w * 0.37f, w * 0.70f)
+        val anchors = listOf(
+            iso.p(2.6f, 3.0f, 3.5f), // panels
+            iso.p(W, D / 2, H + R), // gable
+            iso.p(8.8f, 1.6f, 3.3f), // grid pole
+        )
         val batteryAnchor = iso.p(0.75f, D + 0.6f, 0f)
-        val gridAnchor = iso.p(8f, 2f, 0f)
         val lineColor = ink.copy(alpha = 0.45f)
         Canvas(Modifier.fillMaxSize()) {
-            val top = labelTop.toPx() + 40.dp.toPx()
-            drawLine(lineColor, solarAnchor, Offset(solarAnchor.x, top), strokeWidth = 1.dp.toPx())
-            drawLine(lineColor, homeAnchor, Offset(homeAnchor.x, top), strokeWidth = 1.dp.toPx())
-            drawLine(lineColor, batteryAnchor, Offset(batteryAnchor.x, size.height - 62.dp.toPx()), strokeWidth = 1.dp.toPx())
+            val y = labelLine.toPx()
+            anchors.forEachIndexed { i, a ->
+                val x = columns[i].toPx()
+                drawLine(lineColor, a, Offset(a.x, y), strokeWidth = 1.dp.toPx())
+                drawLine(lineColor, Offset(a.x, y), Offset(x, y), strokeWidth = 1.dp.toPx())
+            }
+            drawLine(lineColor, batteryAnchor, Offset(batteryAnchor.x, size.height - 66.dp.toPx()), strokeWidth = 1.dp.toPx())
         }
-        val (sx, _) = dp(solarAnchor)
-        val (hx, _) = dp(homeAnchor)
-        val (bx, _) = dp(batteryAnchor)
-        val (gx, gy) = dp(gridAnchor)
-        SceneLabel(Format.power(pv), "SOLARE", null, ink, subInk, Modifier.offset(x = sx + 6.dp, y = labelTop))
-        SceneLabel(Format.power(load), "CASA", null, ink, subInk, Modifier.offset(x = hx + 6.dp, y = labelTop))
-        val batteryStatus = when {
-            battery == null || abs(battery) < 10 -> "In attesa"
-            battery > 0 -> "In scarica"
-            else -> "In carica"
-        }
-        SceneLabel(
-            "${Format.power(battery?.let(::abs))} · ${soc?.roundToInt() ?: "—"}%", "BATTERIA", batteryStatus, ink, subInk,
-            Modifier.align(Alignment.BottomStart).offset(x = bx + 6.dp, y = (-8).dp),
-        )
         val gridStatus = when {
             grid == null || abs(grid) < 10 -> "Nessuno scambio"
             grid > 0 -> "Immissione"
             else -> "Prelievo"
         }
+        SceneLabel(Format.power(pv), "SOLARE", null, ink, subInk, Modifier.offset(x = columns[0], y = labelTop))
+        SceneLabel(Format.power(load), "CASA", null, ink, subInk, Modifier.offset(x = columns[1], y = labelTop))
+        SceneLabel(Format.power(grid?.let(::abs)), "RETE", null, ink, subInk, Modifier.offset(x = columns[2], y = labelTop))
+        Text(
+            gridStatus, color = Color(0xFF14A3A0), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+            modifier = Modifier.offset(x = columns[2], y = labelLine + 4.dp),
+        )
+        val batteryStatus = when {
+            battery == null || abs(battery) < 10 -> "In attesa"
+            battery > 0 -> "In scarica"
+            else -> "In carica"
+        }
+        val (bx, _) = dp(batteryAnchor)
         SceneLabel(
-            Format.power(grid?.let(::abs)), "RETE", gridStatus, ink, subInk,
-            Modifier.offset(x = (gx - 56.dp).coerceAtMost(w - 112.dp), y = gy + 6.dp),
+            "${Format.power(battery?.let(::abs))} · ${soc?.roundToInt() ?: "—"}%", "BATTERIA", batteryStatus, ink, subInk,
+            Modifier.align(Alignment.BottomStart).offset(x = bx - 4.dp, y = (-6).dp),
         )
     }
 }
@@ -306,13 +311,13 @@ private fun HouseScene(d: Map<String, Any?>) {
 private fun maxWidthFor(): Dp {
     // the scene is drawn in a square-ish box proportional to the screen width
     val config = androidx.compose.ui.platform.LocalConfiguration.current
-    return (config.screenWidthDp * 0.98f).dp
+    return (config.screenWidthDp * 1.18f).dp
 }
 
 @Composable
 private fun SceneLabel(value: String, title: String, status: String?, ink: Color, subInk: Color, modifier: Modifier) {
-    Column(modifier.widthIn(max = 170.dp)) {
-        Text(value, style = MaterialTheme.typography.titleLarge, color = ink, maxLines = 1)
+    Column(modifier.widthIn(max = 200.dp)) {
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1)
         Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = subInk, maxLines = 1)
         if (status != null) {
             Text(status, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Color(0xFF14A3A0), maxLines = 1)
