@@ -109,6 +109,9 @@ jobs:
             (consenti l'installazione da origini sconosciute). Si aggiorna sopra la versione precedente.
           files: dist/*
       - if: github.event_name == 'pull_request'
+        # fixed name, so each preview build replaces the previous APK instead of piling up
+        run: mv dist/fortis-inverter-*.apk dist/fortis-inverter-anteprima.apk
+      - if: github.event_name == 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-preview

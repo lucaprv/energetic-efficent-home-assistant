@@ -185,7 +185,7 @@ private fun PowerFlow(d: Map<String, Any?>) {
                     }
                 }
             }
-            FlowNode(Icons.Filled.SolarPower, "Fotovoltaico", Format.power(pv), SolarColor, node,
+            FlowNode(Icons.Filled.SolarPower, "Solare", Format.power(pv), SolarColor, node,
                 Modifier.align(Alignment.TopCenter))
             FlowNode(Icons.Filled.ElectricalServices, gridLabel(grid), Format.power(grid?.let(::abs)), GridColor, node,
                 Modifier.align(Alignment.CenterStart))
