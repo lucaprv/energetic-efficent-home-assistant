@@ -26,6 +26,10 @@ class MainActivity : ComponentActivity() {
 
     /** Debug builds only: preset the connection from adb (used by the CI emulator smoke test). */
     private fun applyDebugExtras() {
+        if (intent.getStringExtra("demo") != null) {
+            viewModel.saveAndConnect(ConnectionConfig(host = "demo", demo = true))
+            return
+        }
         val host = intent.getStringExtra("host") ?: return
         val kind = intent.getStringExtra("kind")?.let { TransportKind.valueOf(it) } ?: TransportKind.SOLARMAN
         viewModel.saveAndConnect(

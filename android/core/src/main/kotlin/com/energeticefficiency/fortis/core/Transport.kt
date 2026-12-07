@@ -32,6 +32,8 @@ data class ConnectionConfig(
     val slave: Int = 1,
     val timeoutMs: Int = 5000,
     val retries: Int = 2,
+    /** Demo mode: no network, a simulated inverter with realistic data. */
+    val demo: Boolean = false,
 )
 
 /** Exchanges one Modbus PDU at a time with the inverter over a TCP socket. */
@@ -57,7 +59,7 @@ abstract class Transport(protected val config: ConnectionConfig) {
         output = s.getOutputStream()
     }
 
-    fun closeNow() {
+    open fun closeNow() {
         try {
             socket?.close()
         } catch (_: IOException) {
@@ -65,10 +67,10 @@ abstract class Transport(protected val config: ConnectionConfig) {
         socket = null
     }
 
-    suspend fun close() = mutex.withLock { withContext(Dispatchers.IO) { closeNow() } }
+    open suspend fun close() = mutex.withLock { withContext(Dispatchers.IO) { closeNow() } }
 
     /** Send a PDU and return the response PDU, reconnecting and retrying on I/O errors. */
-    suspend fun execute(pdu: ByteArray): ByteArray = mutex.withLock {
+    open suspend fun execute(pdu: ByteArray): ByteArray = mutex.withLock {
         var last: IOException? = null
         for (attempt in 0..config.retries) {
             try {
@@ -116,7 +118,7 @@ abstract class Transport(protected val config: ConnectionConfig) {
     }
 
     companion object {
-        fun create(config: ConnectionConfig): Transport = when (config.kind) {
+        fun create(config: ConnectionConfig): Transport = if (config.demo) DemoTransport(config) else when (config.kind) {
             TransportKind.SOLARMAN -> SolarmanV5Transport(config)
             TransportKind.MODBUS_TCP -> ModbusTcpTransport(config)
             TransportKind.RTU_OVER_TCP -> RtuOverTcpTransport(config)

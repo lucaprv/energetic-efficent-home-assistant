@@ -53,15 +53,18 @@ fun DeviceScreen(state: UiState, onSettings: () -> Unit, modifier: Modifier = Mo
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Collegamento", style = MaterialTheme.typography.titleMedium)
                 val c = state.config
-                Row2("Tipo", when (c.kind) {
+                if (c.demo) Row2("Modalità", "Demo (inverter simulato)")
+                else Row2("Tipo", when (c.kind) {
                     TransportKind.SOLARMAN -> "Chiavetta Solarman (V5)"
                     TransportKind.MODBUS_TCP -> "Modbus TCP"
                     TransportKind.RTU_OVER_TCP -> "RS485 trasparente (RTU su TCP)"
                 })
-                Row2("Indirizzo", "${c.host}:${c.port}")
-                if (c.kind == TransportKind.SOLARMAN) Row2("Seriale chiavetta", c.loggerSerial.toString())
-                Row2("Indirizzo Modbus", c.slave.toString())
-                OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) { Text("Modifica collegamento") }
+                if (!c.demo) {
+                    Row2("Indirizzo", "${c.host}:${c.port}")
+                    if (c.kind == TransportKind.SOLARMAN) Row2("Seriale chiavetta", c.loggerSerial.toString())
+                    Row2("Indirizzo Modbus", c.slave.toString())
+                }
+                OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) { Text(if (state.config.demo) "Collega l'inverter vero" else "Modifica collegamento") }
             }
         }
         Text(

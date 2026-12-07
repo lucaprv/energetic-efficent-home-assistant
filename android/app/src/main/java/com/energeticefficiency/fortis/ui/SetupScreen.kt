@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Card
@@ -28,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -71,7 +73,7 @@ fun SetupScreen(
     onDiscover: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    val initial = state.config
+    val initial = if (state.config.demo) ConnectionConfig() else state.config
     var kind by rememberSaveable { mutableStateOf(initial.kind) }
     var host by rememberSaveable { mutableStateOf(initial.host) }
     var port by rememberSaveable { mutableStateOf(initial.port.toString()) }
@@ -197,6 +199,20 @@ fun SetupScreen(
                 enabled = valid,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
             ) { Text("Salva e collegati") }
+            OutlinedButton(
+                onClick = { onSave(ConnectionConfig(host = "demo", demo = true)) },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) {
+                Icon(Icons.Filled.PlayCircle, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Prova la modalità demo")
+            }
+            Text(
+                "La demo simula un inverter da 6 kW con batteria da 10 kWh: sole, nuvole, consumi di casa e batteria " +
+                    "seguono l'ora del giorno, senza collegarsi a nulla.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Text(
                 "L'app legge i dati direttamente dall'inverter sulla rete locale, senza cloud. " +
                     "La chiavetta Solarman accetta poche connessioni: se l'app non risponde, chiudi le altre app che la usano.",

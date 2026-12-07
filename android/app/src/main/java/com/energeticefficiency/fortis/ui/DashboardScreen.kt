@@ -77,6 +77,7 @@ fun DashboardScreen(state: UiState, modifier: Modifier = Modifier) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        if (state.config.demo) DemoBanner()
         (state.conn as? ConnState.Error)?.let { ErrorBanner(it.message) }
         if (state.typeMismatch) {
             ErrorBanner(
@@ -92,7 +93,7 @@ fun DashboardScreen(state: UiState, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun EmptyState(state: UiState, modifier: Modifier) {
+internal fun EmptyState(state: UiState, modifier: Modifier) {
     Column(
         modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.Center,
@@ -111,9 +112,21 @@ private fun EmptyState(state: UiState, modifier: Modifier) {
             else -> {
                 CircularProgressIndicator()
                 Spacer(Modifier.height(16.dp))
-                Text("Connessione a ${state.config.host}:${state.config.port}…")
+                Text(if (state.config.demo) "Avvio della demo…" else "Connessione a ${state.config.host}:${state.config.port}…")
             }
         }
+    }
+}
+
+@Composable
+fun DemoBanner() {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+        Text(
+            "Modalità demo: i dati sono simulati, non vengono da un inverter vero.",
+            Modifier.padding(12.dp),
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

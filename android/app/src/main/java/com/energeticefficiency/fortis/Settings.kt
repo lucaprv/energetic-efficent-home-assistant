@@ -8,7 +8,7 @@ import com.energeticefficiency.fortis.core.TransportKind
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("fortis", Context.MODE_PRIVATE)
 
-    val configured: Boolean get() = prefs.getString("host", "").orEmpty().isNotBlank()
+    val configured: Boolean get() = prefs.getBoolean("demo", false) || prefs.getString("host", "").orEmpty().isNotBlank()
 
     fun load(): ConnectionConfig {
         val kind = runCatching { TransportKind.valueOf(prefs.getString("kind", null) ?: "") }
@@ -19,6 +19,7 @@ class Settings(context: Context) {
             port = prefs.getInt("port", kind.defaultPort),
             loggerSerial = prefs.getLong("serial", 0),
             slave = prefs.getInt("slave", 1),
+            demo = prefs.getBoolean("demo", false),
         )
     }
 
@@ -29,6 +30,7 @@ class Settings(context: Context) {
             .putInt("port", config.port)
             .putLong("serial", config.loggerSerial)
             .putInt("slave", config.slave)
+            .putBoolean("demo", config.demo)
             .apply()
     }
 }

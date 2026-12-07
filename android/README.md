@@ -25,10 +25,17 @@ contemporanee: se l'app va in timeout chiudi le altre app che la usano. L'app si
 
 ## Cosa mostra
 
-- **Panoramica**: flusso di energia (fotovoltaico, rete, casa, batteria, backup), batteria, energia di oggi con
+- **Casa**: riepilogo con la casa illustrata (solare, casa, batteria, rete con potenze e flussi animati, di giorno
+  e di notte) e le schede di sintesi: stato inverter, energia in batteria, prodotta e consumata oggi,
+  autosufficienza, scambio con la rete.
+- **Flusso**: flusso di energia (fotovoltaico, rete, casa, batteria, backup), batteria, energia di oggi con
   percentuale di autoconsumo, stato dell'inverter e guasti attivi. Aggiornamento ogni 10 secondi.
 - **Dati**: tutti i valori letti, raggruppati; i dati avanzati si attivano con l'apposito filtro.
 - **Dispositivo**: modello, numero di serie, tipo, potenza nominale, firmware, batteria e contatore.
+
+**Modalità demo**: dalla schermata di collegamento, *Prova la modalità demo* avvia un inverter simulato da 6 kW con
+batteria da 10 kWh. Sole (con stagioni e nuvole), consumi di casa, batteria e rete seguono l'ora del giorno e i
+contatori di oggi crescono come su un impianto vero. Utile per vedere l'app senza inverter.
 
 L'app è in **sola lettura**: non scrive nessun registro dell'inverter.
 

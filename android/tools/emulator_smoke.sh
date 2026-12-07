@@ -27,16 +27,47 @@ for i in $(seq 1 30); do
   if grep -q "AF6K-SLP" "$OUT/ui.xml" && grep -q "2,45 kW" "$OUT/ui.xml"; then ok=1; break; fi
 done
 sleep 2
-adb exec-out screencap -p > "$OUT/dashboard.png"
-
-# Second screen: all data
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-adb logcat -d > "$OUT/logcat.txt" || true
+adb exec-out screencap -p > "$OUT/casa-inverter-simulato.png"
 
 if [ "$ok" != 1 ]; then
-  echo "Dashboard did not show the fake inverter data"
+  adb logcat -d > "$OUT/logcat.txt" || true
+  echo "Home screen did not show the fake inverter data"
   grep -o 'text="[^"]*"' "$OUT/ui.xml" | head -80 || true
   exit 1
 fi
-echo "Dashboard OK"
+echo "Fake inverter OK"
 grep -o 'text="[^"]*"' "$OUT/ui.xml" | grep -v 'text=""' | head -60
+
+# Demo mode
+adb shell am force-stop com.energeticefficiency.fortis.debug
+adb shell am start -W -n com.energeticefficiency.fortis.debug/com.energeticefficiency.fortis.MainActivity --es demo 1
+ok=0
+for i in $(seq 1 20); do
+  sleep 3
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || continue
+  adb pull /sdcard/ui.xml "$OUT/ui-demo.xml" >/dev/null 2>&1 || continue
+  if grep -q "FRT-6M-SLP" "$OUT/ui-demo.xml" && grep -q "Energia in batteria" "$OUT/ui-demo.xml"; then ok=1; break; fi
+done
+sleep 2
+adb exec-out screencap -p > "$OUT/casa-demo.png"
+# scroll to the summary cards
+adb shell input swipe 500 1600 500 500 400 || true
+sleep 1
+adb exec-out screencap -p > "$OUT/casa-demo-schede.png"
+# flow tab
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/ui-tabs.xml" >/dev/null 2>&1 || true
+bounds=$(grep -o 'text="Flusso"[^>]*bounds="[^"]*"' "$OUT/ui-tabs.xml" | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ' || true)
+if [ -n "$bounds" ]; then
+  set -- $bounds
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+  sleep 2
+  adb exec-out screencap -p > "$OUT/flusso-demo.png"
+fi
+adb logcat -d > "$OUT/logcat.txt" || true
+if [ "$ok" != 1 ]; then
+  echo "Demo mode did not show data"
+  grep -o 'text="[^"]*"' "$OUT/ui-demo.xml" | head -80 || true
+  exit 1
+fi
+echo "Demo OK"
+grep -o 'text="[^"]*"' "$OUT/ui-demo.xml" | grep -v 'text=""' | head -60

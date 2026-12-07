@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
@@ -38,7 +39,8 @@ import java.util.Locale
 private data class Tab(val label: String, val icon: ImageVector)
 
 private val TABS = listOf(
-    Tab("Panoramica", Icons.Filled.Dashboard),
+    Tab("Casa", Icons.Filled.Home),
+    Tab("Flusso", Icons.Filled.Dashboard),
     Tab("Dati", Icons.Filled.TableRows),
     Tab("Dispositivo", Icons.Filled.Info),
 )
@@ -93,8 +95,9 @@ private fun MainScaffold(state: UiState, onRefresh: () -> Unit, onSettings: () -
     ) { padding ->
         val modifier = Modifier.padding(padding)
         when (tab) {
-            0 -> DashboardScreen(state, modifier)
-            1 -> DataScreen(state, modifier)
+            0 -> HomeScreen(state, modifier)
+            1 -> DashboardScreen(state, modifier)
+            2 -> DataScreen(state, modifier)
             else -> DeviceScreen(state, onSettings, modifier)
         }
     }
@@ -104,8 +107,8 @@ private fun statusLine(state: UiState): String {
     val time = state.lastUpdate?.let { SimpleDateFormat("HH:mm:ss", Locale.ITALY).format(Date(it)) }
     return when (val c = state.conn) {
         ConnState.Idle -> "In attesa"
-        ConnState.Connecting -> "Connessione a ${state.config.host}…"
-        ConnState.Connected -> "Collegato · aggiornato alle $time"
+        ConnState.Connecting -> if (state.config.demo) "Avvio della demo…" else "Connessione a ${state.config.host}…"
+        ConnState.Connected -> if (state.config.demo) "Modalità demo · dati simulati · $time" else "Collegato · aggiornato alle $time"
         is ConnState.Error -> if (time != null) "Errore di comunicazione · ultimo dato alle $time" else "Non collegato"
     }
 }
