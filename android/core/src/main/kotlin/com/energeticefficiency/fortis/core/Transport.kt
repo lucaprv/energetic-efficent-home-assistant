@@ -24,6 +24,18 @@ enum class TransportKind(val defaultPort: Int) {
     RTU_OVER_TCP(8899),
 }
 
+/** Where the app reads the data from. */
+enum class DataSource {
+    /** Directly from the inverter on the local network (logger / RS485 adapter). */
+    LOCAL,
+
+    /** Through Home Assistant (REST API), also from outside the home. */
+    HOME_ASSISTANT,
+
+    /** Local when reachable, otherwise Home Assistant. */
+    AUTO,
+}
+
 data class ConnectionConfig(
     val kind: TransportKind = TransportKind.SOLARMAN,
     val host: String = "",
@@ -34,7 +46,15 @@ data class ConnectionConfig(
     val retries: Int = 2,
     /** Demo mode: no network, a simulated inverter with realistic data. */
     val demo: Boolean = false,
-)
+    /** Home Assistant base URL, e.g. https://casa.duckdns.org:8123 or the Nabu Casa address. */
+    val haUrl: String = "",
+    /** Home Assistant long-lived access token. */
+    val haToken: String = "",
+    val source: DataSource = DataSource.LOCAL,
+) {
+    val usesLocal get() = !demo && source != DataSource.HOME_ASSISTANT
+    val usesHomeAssistant get() = !demo && source != DataSource.LOCAL
+}
 
 /** Exchanges one Modbus PDU at a time with the inverter over a TCP socket. */
 abstract class Transport(protected val config: ConnectionConfig) {

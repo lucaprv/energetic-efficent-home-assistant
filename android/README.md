@@ -12,7 +12,22 @@ Usa lo stesso profilo registri dell'integrazione (`custom_components/fortis/prof
 
 Serve Android 8.0 o superiore.
 
-## Collegamento
+## Da dove legge i dati
+
+Nelle impostazioni di collegamento si sceglie la sorgente:
+
+- **In casa**: direttamente dall'inverter sulla rete locale (tabella sotto).
+- **Home Assistant**: dall'integrazione Fortis installata in Home Assistant, tramite il suo **indirizzo remoto**
+  (Nabu Casa, DuckDNS, VPN…), quindi anche fuori casa. Servono l'indirizzo e un **token di accesso a lungo termine**
+  (Home Assistant → profilo → Sicurezza → *Token di accesso a lungo termine*). Con un utente amministratore l'app legge
+  tutte le entità e i dati del dispositivo con una sola richiesta (`/api/template`); con un utente normale usa
+  `/api/states` e riconosce le entità dal nome.
+- **Automatico**: in casa legge dall'inverter; se non risponde passa a Home Assistant e ogni 5 minuti riprova il
+  collegamento diretto.
+
+Il token resta salvato solo sul telefono. Usa un indirizzo `https://`: con `http://` su internet il token viaggia in chiaro.
+
+## Collegamento in casa
 
 | Scelta nell'app | Hardware | Porta |
 |---|---|---|

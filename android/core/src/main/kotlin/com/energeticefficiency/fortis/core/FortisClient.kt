@@ -31,6 +31,15 @@ data class Identity(
     }
 }
 
+/** Anything the app can read inverter values from: the inverter itself, Home Assistant, the demo. */
+interface InverterSource {
+    val identity: Identity?
+    suspend fun identify(): Identity
+    suspend fun poll(force: Boolean = false): Map<String, Any?>
+    fun typeMatches(): Boolean?
+    suspend fun close()
+}
+
 /** Reads and writes registers described by a [Profile]. Port of pyfortis/client.py. */
 class FortisClient(
     val transport: Transport,
@@ -38,8 +47,8 @@ class FortisClient(
     /** false = skip every writable item (read-only monitoring). */
     val controls: Boolean = false,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
-) {
-    var identity: Identity? = null
+) : InverterSource {
+    override var identity: Identity? = null
         private set
     val data: MutableMap<String, Any?> = linkedMapOf()
     val items: List<Item> = profile.items.filter { controls || !it.writable }
@@ -47,7 +56,7 @@ class FortisClient(
     private val lastRead = mutableMapOf<Int, Long>()
     private val unsupported = mutableSetOf<String>()
 
-    suspend fun close() = transport.close()
+    override suspend fun close() = transport.close()
 
     suspend fun readRegisters(code: Int, address: Int, count: Int): List<Int> {
         val req = Modbus.buildReadPdu(code, address, count)
@@ -84,7 +93,7 @@ class FortisClient(
     }
 
     /** Read model, type, rated power, serial and firmware versions. */
-    suspend fun identify(): Identity {
+    override suspend fun identify(): Identity {
         val idItems = profile.identity.values.toList()
         val values = mutableMapOf<String, Any?>()
         for (code in idItems.map { it.code }.toSortedSet()) values += readItems(code, idItems.filter { it.code == code })
@@ -102,13 +111,13 @@ class FortisClient(
     }
 
     /** True if the inverter type matches the profile (e.g. 200-299 for single phase hybrids). */
-    fun typeMatches(): Boolean? {
+    override fun typeMatches(): Boolean? {
         val t = identity?.inverterType ?: return null
         return profile.inverterTypes?.contains(t) ?: true
     }
 
     /** Read every block whose interval has elapsed and return all known values. */
-    suspend fun poll(force: Boolean = false): Map<String, Any?> {
+    override suspend fun poll(force: Boolean): Map<String, Any?> {
         val now = clock()
         val errors = mutableListOf<IOException>()
         var ok = 0

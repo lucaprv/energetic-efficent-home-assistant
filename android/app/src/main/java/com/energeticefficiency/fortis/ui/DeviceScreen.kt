@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import com.energeticefficiency.fortis.BuildConfig
 import com.energeticefficiency.fortis.Labels
 import com.energeticefficiency.fortis.UiState
+import com.energeticefficiency.fortis.Via
+import com.energeticefficiency.fortis.core.DataSource
 import com.energeticefficiency.fortis.core.TransportKind
 
 @Composable
@@ -53,16 +55,31 @@ fun DeviceScreen(state: UiState, onSettings: () -> Unit, modifier: Modifier = Mo
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Collegamento", style = MaterialTheme.typography.titleMedium)
                 val c = state.config
-                if (c.demo) Row2("Modalità", "Demo (inverter simulato)")
-                else Row2("Tipo", when (c.kind) {
-                    TransportKind.SOLARMAN -> "Chiavetta Solarman (V5)"
-                    TransportKind.MODBUS_TCP -> "Modbus TCP"
-                    TransportKind.RTU_OVER_TCP -> "RS485 trasparente (RTU su TCP)"
-                })
-                if (!c.demo) {
-                    Row2("Indirizzo", "${c.host}:${c.port}")
-                    if (c.kind == TransportKind.SOLARMAN) Row2("Seriale chiavetta", c.loggerSerial.toString())
-                    Row2("Indirizzo Modbus", c.slave.toString())
+                if (c.demo) {
+                    Row2("Modalità", "Demo (inverter simulato)")
+                } else {
+                    Row2("Sorgente dati", when (c.source) {
+                        DataSource.LOCAL -> "In casa"
+                        DataSource.HOME_ASSISTANT -> "Home Assistant"
+                        DataSource.AUTO -> "Automatica"
+                    })
+                    Row2("In uso ora", when (state.via) {
+                        Via.LOCAL -> "Collegamento diretto"
+                        Via.HOME_ASSISTANT -> "Home Assistant"
+                        Via.DEMO -> "Demo"
+                        null -> "—"
+                    })
+                    if (c.usesLocal) {
+                        Row2("Tipo", when (c.kind) {
+                            TransportKind.SOLARMAN -> "Chiavetta Solarman (V5)"
+                            TransportKind.MODBUS_TCP -> "Modbus TCP"
+                            TransportKind.RTU_OVER_TCP -> "RS485 trasparente (RTU su TCP)"
+                        })
+                        Row2("Indirizzo", "${c.host}:${c.port}")
+                        if (c.kind == TransportKind.SOLARMAN) Row2("Seriale chiavetta", c.loggerSerial.toString())
+                        Row2("Indirizzo Modbus", c.slave.toString())
+                    }
+                    if (c.usesHomeAssistant) Row2("Home Assistant", c.haUrl.substringAfter("://"))
                 }
                 OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) { Text(if (state.config.demo) "Collega l'inverter vero" else "Modifica collegamento") }
             }

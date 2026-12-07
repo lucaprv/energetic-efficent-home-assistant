@@ -6,6 +6,11 @@ import android.net.wifi.WifiManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.energeticefficiency.fortis.core.ConnectionConfig
+import com.energeticefficiency.fortis.core.DataSource
+import com.energeticefficiency.fortis.core.DemoTransport
+import com.energeticefficiency.fortis.core.HomeAssistantClient
+import com.energeticefficiency.fortis.core.HomeAssistantException
+import com.energeticefficiency.fortis.core.InverterSource
 import com.energeticefficiency.fortis.core.DiscoveredLogger
 import com.energeticefficiency.fortis.core.Discovery
 import com.energeticefficiency.fortis.core.FortisClient
@@ -28,6 +33,9 @@ import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
+/** How the data currently arrives. */
+enum class Via { LOCAL, HOME_ASSISTANT, DEMO }
+
 sealed interface ConnState {
     data object Idle : ConnState
     data object Connecting : ConnState
@@ -40,6 +48,7 @@ data class UiState(
     val configured: Boolean,
     val editingSettings: Boolean = !configured,
     val conn: ConnState = ConnState.Idle,
+    val via: Via? = null,
     val identity: Identity? = null,
     val typeMismatch: Boolean = false,
     val data: Map<String, Any?> = emptyMap(),
@@ -55,7 +64,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _state = MutableStateFlow(UiState(settings.load(), settings.configured))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
-    private var client: FortisClient? = null
+    private var client: InverterSource? = null
+    private var clientVia: Via? = null
+    private var lastLocalTry = 0L
     private val clientLock = Mutex()
     private var pollJob: Job? = null
     private var started = false
@@ -90,7 +101,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _state.update {
             it.copy(
                 config = config, configured = true, editingSettings = false, conn = ConnState.Idle,
-                identity = null, data = emptyMap(), lastUpdate = null, typeMismatch = false,
+                identity = null, data = emptyMap(), lastUpdate = null, typeMismatch = false, via = null,
             )
         }
         startPolling()
@@ -118,34 +129,70 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun stopPolling() {
         pollJob?.cancel()
         pollJob = null
-        viewModelScope.launch { client?.transport?.close() } // free the logger connection while in background
+        viewModelScope.launch { client?.close() } // free the logger connection while in background
     }
 
-    private suspend fun closeClient() = clientLock.withLock {
-        client?.close()
+    private suspend fun closeClient() = clientLock.withLock { dropClient() }
+
+    private suspend fun dropClient() {
+        try {
+            client?.close()
+        } catch (_: Exception) {
+        }
         client = null
+        clientVia = null
+    }
+
+    private fun createSource(config: ConnectionConfig, via: Via, quick: Boolean): InverterSource = when (via) {
+        Via.DEMO -> FortisClient(DemoTransport())
+        Via.HOME_ASSISTANT -> HomeAssistantClient(config.haUrl, config.haToken)
+        // In automatic mode fail fast when the inverter is not reachable, then try Home Assistant
+        Via.LOCAL -> FortisClient(Transport.create(if (quick) config.copy(timeoutMs = 3000, retries = 0) else config))
+    }
+
+    /** Sources to try this round, in order. */
+    private fun plan(config: ConnectionConfig): List<Via> = when {
+        config.demo -> listOf(Via.DEMO)
+        config.source == DataSource.LOCAL -> listOf(Via.LOCAL)
+        config.source == DataSource.HOME_ASSISTANT -> listOf(Via.HOME_ASSISTANT)
+        // AUTO: stay on Home Assistant for a while, then check again whether the inverter is reachable
+        clientVia == Via.HOME_ASSISTANT && System.currentTimeMillis() - lastLocalTry < LOCAL_RETRY_MS -> listOf(Via.HOME_ASSISTANT)
+        else -> listOf(Via.LOCAL, Via.HOME_ASSISTANT)
     }
 
     /** One identify (if needed) + poll round. Returns false on error. */
     private suspend fun pollOnce(force: Boolean): Boolean = clientLock.withLock {
         val config = _state.value.config
-        try {
-            var c = client
-            if (c == null || c.identity == null) {
-                _state.update { it.copy(conn = if (it.data.isEmpty()) ConnState.Connecting else it.conn) }
-                c = client ?: FortisClient(Transport.create(config)).also { client = it }
-                val id = c.identify()
-                _state.update { it.copy(identity = id, typeMismatch = c.typeMatches() == false) }
+        var lastError: Exception? = null
+        val order = plan(config)
+        for (via in order) {
+            try {
+                if (clientVia != via || client == null) {
+                    dropClient()
+                    _state.update { it.copy(conn = if (it.data.isEmpty()) ConnState.Connecting else it.conn) }
+                    client = createSource(config, via, quick = order.size > 1)
+                    clientVia = via
+                }
+                val c = client!!
+                if (via == Via.LOCAL) lastLocalTry = System.currentTimeMillis()
+                if (c.identity == null) {
+                    val id = c.identify()
+                    _state.update { it.copy(identity = id, typeMismatch = c.typeMatches() == false) }
+                }
+                val data = c.poll(force)
+                _state.update {
+                    it.copy(data = data, conn = ConnState.Connected, via = via, lastUpdate = System.currentTimeMillis())
+                }
+                return@withLock true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lastError = e
+                if (order.size > 1) dropClient() // automatic mode: next round starts again from the preferred source
             }
-            val data = c.poll(force)
-            _state.update { it.copy(data = data, conn = ConnState.Connected, lastUpdate = System.currentTimeMillis()) }
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            _state.update { it.copy(conn = ConnState.Error(describe(e, config))) }
-            false
         }
+        _state.update { it.copy(conn = ConnState.Error(describe(lastError ?: Exception("Errore"), config))) }
+        false
     }
 
     fun discover() {
@@ -176,14 +223,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
-        client?.transport?.closeNow()
+        (client as? FortisClient)?.transport?.closeNow()
     }
 
     companion object {
         const val POLL_MS = 10_000L
         const val RETRY_MS = 15_000L
+        const val LOCAL_RETRY_MS = 5 * 60_000L
 
         fun describe(e: Exception, config: ConnectionConfig): String = when (e) {
+            is HomeAssistantException -> if (config.source == DataSource.AUTO) {
+                "Inverter non raggiungibile in casa e Home Assistant non disponibile: ${e.message}"
+            } else e.message ?: "Errore di Home Assistant"
             is UnknownHostException -> "Indirizzo ${config.host} non valido."
             is ConnectException, is NoRouteToHostException ->
                 "Impossibile collegarsi a ${config.host}:${config.port}. Controlla IP, porta e di essere sulla stessa rete."

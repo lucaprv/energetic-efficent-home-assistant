@@ -32,6 +32,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.energeticefficiency.fortis.AppViewModel
 import com.energeticefficiency.fortis.ConnState
 import com.energeticefficiency.fortis.UiState
+import com.energeticefficiency.fortis.Via
+import com.energeticefficiency.fortis.core.DataSource
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -105,10 +107,24 @@ private fun MainScaffold(state: UiState, onRefresh: () -> Unit, onSettings: () -
 
 private fun statusLine(state: UiState): String {
     val time = state.lastUpdate?.let { SimpleDateFormat("HH:mm:ss", Locale.ITALY).format(Date(it)) }
-    return when (val c = state.conn) {
+    return when (state.conn) {
         ConnState.Idle -> "In attesa"
-        ConnState.Connecting -> if (state.config.demo) "Avvio della demo…" else "Connessione a ${state.config.host}…"
-        ConnState.Connected -> if (state.config.demo) "Modalità demo · dati simulati · $time" else "Collegato · aggiornato alle $time"
+        ConnState.Connecting -> connectingText(state)
+        ConnState.Connected -> when (state.via) {
+            Via.DEMO -> "Modalità demo · dati simulati · $time"
+            Via.HOME_ASSISTANT -> "Via Home Assistant · aggiornato alle $time"
+            else -> "In casa · aggiornato alle $time"
+        }
         is ConnState.Error -> if (time != null) "Errore di comunicazione · ultimo dato alle $time" else "Non collegato"
+    }
+}
+
+fun connectingText(state: UiState): String {
+    val c = state.config
+    return when {
+        c.demo -> "Avvio della demo…"
+        c.source == DataSource.HOME_ASSISTANT -> "Connessione a Home Assistant…"
+        c.source == DataSource.AUTO -> "Connessione all'inverter o a Home Assistant…"
+        else -> "Connessione a ${c.host}:${c.port}…"
     }
 }

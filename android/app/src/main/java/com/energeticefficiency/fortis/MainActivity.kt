@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import com.energeticefficiency.fortis.core.ConnectionConfig
+import com.energeticefficiency.fortis.core.DataSource
 import com.energeticefficiency.fortis.core.TransportKind
 import com.energeticefficiency.fortis.ui.FortisApp
 import com.energeticefficiency.fortis.ui.FortisTheme
@@ -28,6 +29,12 @@ class MainActivity : ComponentActivity() {
     private fun applyDebugExtras() {
         if (intent.getStringExtra("demo") != null) {
             viewModel.saveAndConnect(ConnectionConfig(host = "demo", demo = true))
+            return
+        }
+        intent.getStringExtra("ha_url")?.let { url ->
+            viewModel.saveAndConnect(
+                ConnectionConfig(source = DataSource.HOME_ASSISTANT, haUrl = url, haToken = intent.getStringExtra("ha_token").orEmpty()),
+            )
             return
         }
         val host = intent.getStringExtra("host") ?: return

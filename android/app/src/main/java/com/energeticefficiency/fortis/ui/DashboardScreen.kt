@@ -103,7 +103,7 @@ internal fun EmptyState(state: UiState, modifier: Modifier) {
             is ConnState.Error -> {
                 Icon(Icons.Filled.WifiOff, contentDescription = null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(16.dp))
-                Text("Inverter non raggiungibile", style = MaterialTheme.typography.titleMedium)
+                Text(if (state.config.source == com.energeticefficiency.fortis.core.DataSource.HOME_ASSISTANT && !state.config.demo) "Home Assistant non raggiungibile" else "Inverter non raggiungibile", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 Text(c.message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
@@ -112,7 +112,7 @@ internal fun EmptyState(state: UiState, modifier: Modifier) {
             else -> {
                 CircularProgressIndicator()
                 Spacer(Modifier.height(16.dp))
-                Text(if (state.config.demo) "Avvio della demo…" else "Connessione a ${state.config.host}:${state.config.port}…")
+                Text(connectingText(state), textAlign = TextAlign.Center)
             }
         }
     }
