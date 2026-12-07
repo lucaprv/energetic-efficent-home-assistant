@@ -84,7 +84,9 @@ jobs:
           path: smoke/
 
   release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # main: a versioned release. Pull requests: one "android-preview" pre-release, overwritten by each build,
+    # so the APK can be installed straight from the phone before merging.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     needs: [build, emulator]
     runs-on: ubuntu-latest
     steps:
@@ -92,11 +94,29 @@ jobs:
         with:
           name: fortis-inverter-apk
           path: dist
-      - uses: softprops/action-gh-release@v2
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator-smoke
+          path: smoke
+      - run: cp smoke/dashboard.png dist/screenshot-emulatore.png
+      - if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: android-v0.1.${{ github.run_number }}
           name: App Android 0.1.${{ github.run_number }}
           body: |
             APK dell'app Android Fortis Inverter. Scaricalo dal telefono e installalo
             (consenti l'installazione da origini sconosciute). Si aggiorna sopra la versione precedente.
-          files: dist/*.apk
+          files: dist/*
+      - if: github.event_name == 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-preview
+          target_commitish: ${{ github.event.pull_request.head.sha }}
+          name: App Android (anteprima dalla PR)
+          prerelease: true
+          make_latest: false
+          body: |
+            Anteprima dalla pull request #${{ github.event.pull_request.number }}, build ${{ github.run_number }}
+            (commit ${{ github.event.pull_request.head.sha }}). Viene sovrascritta a ogni nuova build.
+          files: dist/*
