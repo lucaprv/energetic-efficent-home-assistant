@@ -16,6 +16,8 @@ rebrand come Fortis FRT-6M-SLP; il registro input 6 deve valere 200-299).
 - **Input** (funzione 0x04) = dati di funzionamento, **holding** (0x03 lettura, 0x06/0x10 scrittura) = impostazioni.
 - Valori a 32 bit con la **parola alta per prima**.
 
+Gli altri documenti di protocollo sono elencati in [Documentation](Documentation).
+
 ### Tipi di inverter (input 6)
 
 | Valore | Tipo |

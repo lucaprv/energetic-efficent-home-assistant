@@ -27,35 +27,8 @@ calcola i consumi da sola, ma è utile per confronti o per una card dedicata.
 `Today PV1 production` e `Today PV2 production` sono disattivati di default: attivali se vuoi vedere le due
 stringhe separate. Sono giornalieri (si azzerano a mezzanotte).
 
-## Potenze con segno separato
+## Altre dashboard
 
-Molte card (es. power flow) vogliono potenze sempre positive, separate per direzione. Con le convenzioni Afore
-(`Grid power` > 0 = immissione, `Battery power` > 0 = scarica) puoi creare questi sensori template in
-`configuration.yaml`. Sostituisci gli ID entità con quelli del tuo inverter.
-
-```yaml
-template:
-  - sensor:
-      - name: "Rete prelievo"
-        unit_of_measurement: W
-        device_class: power
-        state_class: measurement
-        state: "{{ [0, -(states('sensor.inverter_grid_power') | float(0))] | max }}"
-      - name: "Rete immissione"
-        unit_of_measurement: W
-        device_class: power
-        state_class: measurement
-        state: "{{ [0, states('sensor.inverter_grid_power') | float(0)] | max }}"
-      - name: "Batteria carica"
-        unit_of_measurement: W
-        device_class: power
-        state_class: measurement
-        state: "{{ [0, -(states('sensor.inverter_battery_power') | float(0))] | max }}"
-      - name: "Batteria scarica"
-        unit_of_measurement: W
-        device_class: power
-        state_class: measurement
-        state: "{{ [0, states('sensor.inverter_battery_power') | float(0)] | max }}"
-```
-
-Per trovare l'ID entità giusto: apri l'entità → ⚙️ → **ID entità**.
+Card per la potenza in tempo reale, la batteria e i controlli: vedi [Dashboards](Dashboards). Sensori con le
+potenze separate per direzione (prelievo/immissione, carica/scarica): vedi
+[Custom Sensors](Custom-Sensors#potenze-con-segno-separato).

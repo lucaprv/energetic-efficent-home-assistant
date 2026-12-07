@@ -22,7 +22,7 @@ farebbe l'app o il display: usa i controlli con attenzione, vedi [Controlli e au
 
 ### Perché la potenza di rete è positiva quando immetto?
 È la convenzione della tabella registri Afore: `Grid power` > 0 = immissione, < 0 = prelievo. Per la
-batteria `Battery power` > 0 = scarica, < 0 = carica. Per invertirle usa un sensore template, vedi [Dashboard Energia](Dashboard-Energia).
+batteria `Battery power` > 0 = scarica, < 0 = carica. Per invertirle usa un sensore template, vedi [Custom Sensors](Custom-Sensors#potenze-con-segno-separato).
 
 ### Ho un inverter Afore trifase / un rebrand diverso: funziona?
 Il profilo incluso è per gli ibridi monofase (Inverter Type 200-299). Per altri modelli serve un profilo con la
