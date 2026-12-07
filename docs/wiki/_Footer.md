@@ -1,0 +1,1 @@
+[Repository](https://github.com/lucaprv/energetic-efficent-home-assistant) · [Segnala un problema](https://github.com/lucaprv/energetic-efficent-home-assistant/issues) · Questa wiki è generata da `docs/wiki/` nel repository: proponi modifiche con una pull request.

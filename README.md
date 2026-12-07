@@ -5,6 +5,9 @@
 Integrazione custom (installabile da HACS) per leggere e comandare in locale gli inverter ibridi
 **Fortis FRT-6M-SLP** e gli altri ibridi monofase Afore (AFxK-SLP e rebrand), senza cloud.
 
+📖 Guida completa (collegamento, configurazione, entità, automazioni, risoluzione dei problemi) nella
+**[wiki](https://github.com/lucaprv/energetic-efficent-home-assistant/wiki)**.
+
 Sono supportati due modi di collegamento, più due varianti su rete:
 
 | Collegamento | Cosa serve | Porta |
