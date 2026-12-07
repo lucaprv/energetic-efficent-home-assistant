@@ -46,7 +46,7 @@ for i in $(seq 1 20); do
   sleep 3
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || continue
   adb pull /sdcard/ui.xml "$OUT/ui-demo.xml" >/dev/null 2>&1 || continue
-  if grep -q "FRT-6M-SLP" "$OUT/ui-demo.xml" && grep -q "Energia in batteria" "$OUT/ui-demo.xml"; then ok=1; break; fi
+  if grep -q "FRT-6M-SLP" "$OUT/ui-demo.xml" && grep -q "Modalità demo" "$OUT/ui-demo.xml"; then ok=1; break; fi
 done
 sleep 2
 adb exec-out screencap -p > "$OUT/casa-demo.png"
