@@ -185,12 +185,12 @@ private fun HouseScene(d: Map<String, Any?>) {
             Wire(listOf(t(2.2f, 3.8f, 2.75f), t(2.2f, 4.15f, 2.55f), t(2.2f, 4.15f, 1.8f)), flow(pv, true), SolarColor),
             Wire(listOf(t(1.8f, 4.15f, 1.3f), t(1.2f, 4.3f, 1.3f)), flow(battery, false), BatteryColor),
             Wire(listOf(t(2.6f, 4.15f, 1.4f), t(3.1f, 4.0f, 1.4f)), flow(load, true), HomeColor),
-            Wire(listOf(t(W, 3.2f, 2.1f), t(8.8f, 1.6f, 3.0f)), flow(grid, true), GridColor),
+            Wire(listOf(t(W, 3.2f, 2.1f), t(7.8f, 1.4f, 3.0f)), flow(grid, true), GridColor),
         )
 
         Canvas(Modifier.fillMaxSize()) {
             // sun or moon
-            val orb = Offset(size.width * 0.12f, size.width * 0.12f)
+            val orb = Offset(size.width * 0.10f, size.width * 0.34f)
             if (night) {
                 drawCircle(Color(0xFFF4F1DE), radius = size.width * 0.04f, center = orb)
                 drawCircle(sky[0], radius = size.width * 0.035f, center = orb + Offset(size.width * 0.018f, -size.width * 0.01f))
@@ -255,8 +255,8 @@ private fun HouseScene(d: Map<String, Any?>) {
             poly(iso, BatteryColor, t(0.45f, D + 0.6f, 0.3f), t(0.6f, D + 0.6f, 0.3f), t(0.6f, D + 0.6f, 0.3f + 1.3f * lvl), t(0.45f, D + 0.6f, 0.3f + 1.3f * lvl))
             // grid pole
             val poleColor = if (night) Color(0xFFC9D2E3) else Color(0xFF8592A6)
-            drawLine(poleColor, iso.p(8.8f, 1.6f, 0f), iso.p(8.8f, 1.6f, 3.3f), strokeWidth = 3.dp.toPx())
-            drawLine(poleColor, iso.p(8.4f, 2.0f, 3.0f), iso.p(9.2f, 1.2f, 3.0f), strokeWidth = 2.5.dp.toPx())
+            drawLine(poleColor, iso.p(7.8f, 1.4f, 0f), iso.p(7.8f, 1.4f, 3.3f), strokeWidth = 3.dp.toPx())
+            drawLine(poleColor, iso.p(7.5f, 1.7f, 3.0f), iso.p(8.1f, 1.1f, 3.0f), strokeWidth = 2.5.dp.toPx())
 
             val wireBase = if (night) Color(0x88FFFFFF) else Color(0x66FFFFFF)
             wires.forEach { wire(iso, it, phase, wireBase) }
@@ -269,7 +269,7 @@ private fun HouseScene(d: Map<String, Any?>) {
         val anchors = listOf(
             iso.p(2.6f, 3.0f, 3.5f), // panels
             iso.p(W, D / 2, H + R), // gable
-            iso.p(8.8f, 1.6f, 3.3f), // grid pole
+            iso.p(7.8f, 1.4f, 3.3f), // grid pole
         )
         val batteryAnchor = iso.p(0.75f, D + 0.6f, 0f)
         val lineColor = ink.copy(alpha = 0.45f)
@@ -356,7 +356,7 @@ private fun SummaryCards(d: Map<String, Any?>) {
                     Text(if (storedKwh != null) "kWh" else "%", style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(bottom = 4.dp))
                 }
-                Text("Energia in batteria", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("In batteria", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 BatterySegments(soc)
             }
         }
@@ -366,7 +366,7 @@ private fun SummaryCards(d: Map<String, Any?>) {
         SummaryCard(Modifier.weight(1f), Icons.Filled.Home, "Consumata oggi", Format.energy(todayLoad), null, HomeColor)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        SummaryCard(Modifier.weight(1f), Icons.Filled.EnergySavingsLeaf, "Autosufficienza oggi",
+        SummaryCard(Modifier.weight(1f), Icons.Filled.EnergySavingsLeaf, "Autosufficienza",
             selfSufficiency?.let { "${it.roundToInt()}%" } ?: "—", "quota dei consumi non presa dalla rete", BatteryColor)
         SummaryCard(Modifier.weight(1f), Icons.Filled.ElectricalServices, "Rete oggi",
             "↓ ${Format.energy(todayImport)}", "↑ ${Format.energy(todayExport)} immessa", GridColor)
