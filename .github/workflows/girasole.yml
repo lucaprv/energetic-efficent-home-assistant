@@ -1,0 +1,147 @@
+name: Girasole FV app
+
+on:
+  push:
+    branches: [main]
+    paths: ["girasole/**", ".github/workflows/girasole.yml"]
+  pull_request:
+    paths: ["girasole/**", "android/core/**", "android/app/src/main/java/**", "custom_components/fortis/profiles/**", ".github/workflows/girasole.yml"]
+  workflow_dispatch:
+
+# Pull requests share one preview release: a new push replaces the build in progress.
+concurrency:
+  group: girasole-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      signed: ${{ steps.key.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Tests
+        run: ./android/gradlew -p girasole :domain:test --console=plain
+      # The secret is one line, "<password>:<PKCS12 keystore in base64>". Without it the APK is built with the
+      # public key of the repository, to run the tests, and is not published.
+      - name: Signing key
+        id: key
+        env:
+          SIGNING: ${{ secrets.GIRASOLE_SIGNING }}
+        run: |
+          if [ -z "$SIGNING" ]; then
+            echo "::warning::Secret GIRASOLE_SIGNING is missing: the APK will not be published."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          SIGNING=$(printf '%s' "$SIGNING" | tr -d '[:space:]')
+          PASSWORD="${SIGNING%%:*}"
+          echo "::add-mask::$PASSWORD"
+          (umask 077; printf '%s' "${SIGNING#*:}" | base64 -d > "$RUNNER_TEMP/girasole.p12")
+          echo "GIRASOLE_KEYSTORE=$RUNNER_TEMP/girasole.p12" >> "$GITHUB_ENV"
+          echo "GIRASOLE_KEYSTORE_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+      - name: Build APKs
+        run: ./android/gradlew -p girasole :app:assembleRelease :app:assembleDebug --console=plain
+      - name: Check the signature
+        if: steps.key.outputs.signed == 'true'
+        env:
+          # SHA-256 of the public certificate (not a secret)
+          EXPECTED: e19400c4980bb3820838478a306e5e4be9ff6512c131e57431119ec27794069f
+        run: |
+          rm -f "$GIRASOLE_KEYSTORE"
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs girasole/app/build/outputs/apk/release/app-release.apk | tee certs.txt
+          grep -q "SHA-256 digest: $EXPECTED" certs.txt
+      - run: |
+          mkdir -p dist
+          cp girasole/app/build/outputs/apk/release/app-release.apk dist/girasole-fv-${{ github.run_number }}.apk
+          cp girasole/app/build/outputs/apk/debug/app-debug.apk dist/girasole-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: girasole-apk
+          path: dist/girasole-fv-*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: girasole-debug-apk
+          path: dist/girasole-debug.apk
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pyyaml
+      - uses: actions/download-artifact@v4
+        with:
+          name: girasole-debug-apk
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: girasole/tools/emulator_smoke.sh apk/girasole-debug.apk smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: girasole-smoke
+          path: smoke/
+
+  release:
+    # main: a versioned release. Pull requests: one "girasole-preview" pre-release, overwritten by each build.
+    # Never marked as latest, so the Fortis app keeps that place on the Releases page.
+    # Only APKs signed with the secret key are published.
+    if: needs.build.outputs.signed == 'true' && (github.event_name == 'push' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+    needs: [build, emulator]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: girasole-apk
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: girasole-smoke
+          path: smoke
+      - run: cp smoke/*.png dist/
+      - if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: girasole-v0.1.${{ github.run_number }}
+          name: Girasole FV 0.1.${{ github.run_number }}
+          make_latest: false
+          body: APK dell'app Girasole FV. Si installa accanto all'app Fortis Inverter.
+          files: dist/*
+      - if: github.event_name == 'pull_request'
+        run: mv dist/girasole-fv-*.apk dist/girasole-fv-anteprima.apk
+      - if: github.event_name == 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: girasole-preview
+          target_commitish: ${{ github.event.pull_request.head.sha }}
+          name: Girasole FV (anteprima dalla PR)
+          prerelease: true
+          make_latest: false
+          body: Anteprima dalla pull request #${{ github.event.pull_request.number }}. Viene sovrascritta a ogni nuova build.
+          files: dist/*
