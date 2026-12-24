@@ -49,3 +49,10 @@ android/gradlew -p girasole :app:assembleRelease       # APK
 - `app/`: Jetpack Compose. Storico, impostazioni di collegamento, etichette e grafici sono compilati dai file
   dell'app Fortis (vedi `sharedSources` in `app/build.gradle.kts`), senza copie.
 - La CI (`.github/workflows/girasole.yml`) prova l'app su un emulatore con logger e meteo simulati.
+
+### Firma
+
+Le release sono firmate con una chiave segreta che non è nel repository. La CI la legge dal segreto GitHub
+`GIRASOLE_SIGNING`, una sola riga: `<password>:<keystore PKCS12 in base64>`. Senza il segreto la CI esegue le prove ma
+non pubblica l'APK. Conserva una copia della chiave: se va persa non si possono più pubblicare aggiornamenti
+installabili sopra la versione precedente.

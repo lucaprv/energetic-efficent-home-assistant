@@ -19,6 +19,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      signed: ${{ steps.key.outputs.signed }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -28,8 +30,37 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Tests
         run: ./android/gradlew -p girasole :domain:test --console=plain
+      # The secret is one line, "<password>:<PKCS12 keystore in base64>". Without it the APK is built with the
+      # public key of the repository, to run the tests, and is not published.
+      - name: Signing key
+        id: key
+        env:
+          SIGNING: ${{ secrets.GIRASOLE_SIGNING }}
+        run: |
+          if [ -z "$SIGNING" ]; then
+            echo "::warning::Secret GIRASOLE_SIGNING is missing: the APK will not be published."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          SIGNING=$(printf '%s' "$SIGNING" | tr -d '[:space:]')
+          PASSWORD="${SIGNING%%:*}"
+          echo "::add-mask::$PASSWORD"
+          (umask 077; printf '%s' "${SIGNING#*:}" | base64 -d > "$RUNNER_TEMP/girasole.p12")
+          echo "GIRASOLE_KEYSTORE=$RUNNER_TEMP/girasole.p12" >> "$GITHUB_ENV"
+          echo "GIRASOLE_KEYSTORE_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
       - name: Build APKs
         run: ./android/gradlew -p girasole :app:assembleRelease :app:assembleDebug --console=plain
+      - name: Check the signature
+        if: steps.key.outputs.signed == 'true'
+        env:
+          # SHA-256 of the public certificate (not a secret)
+          EXPECTED: e19400c4980bb3820838478a306e5e4be9ff6512c131e57431119ec27794069f
+        run: |
+          rm -f "$GIRASOLE_KEYSTORE"
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs girasole/app/build/outputs/apk/release/app-release.apk | tee certs.txt
+          grep -q "SHA-256 digest: $EXPECTED" certs.txt
       - run: |
           mkdir -p dist
           cp girasole/app/build/outputs/apk/release/app-release.apk dist/girasole-fv-${{ github.run_number }}.apk
@@ -78,7 +109,8 @@ jobs:
   release:
     # main: a versioned release. Pull requests: one "girasole-preview" pre-release, overwritten by each build.
     # Never marked as latest, so the Fortis app keeps that place on the Releases page.
-    if: github.event_name == 'push' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    # Only APKs signed with the secret key are published.
+    if: needs.build.outputs.signed == 'true' && (github.event_name == 'push' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     needs: [build, emulator]
     runs-on: ubuntu-latest
     permissions:

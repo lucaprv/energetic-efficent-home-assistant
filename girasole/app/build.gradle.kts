@@ -18,19 +18,29 @@ android {
     }
 
     signingConfigs {
-        // Same sideload key as the Fortis app. Replace it with a secret key before publishing on the Play Store.
+        // Public key of the repository, shared with the Fortis app: for debug and local builds only.
         create("sideload") {
             storeFile = rootProject.file("../android/app/fortis-sideload.jks")
             storePassword = "fortis-sideload"
             keyAlias = "fortis"
             keyPassword = "fortis-sideload"
         }
+        // Secret key, given by CI from the GIRASOLE_SIGNING repository secret. Never commit it.
+        System.getenv("GIRASOLE_KEYSTORE")?.let { path ->
+            create("secret") {
+                storeFile = file(path)
+                storeType = "PKCS12"
+                storePassword = System.getenv("GIRASOLE_KEYSTORE_PASSWORD")
+                keyAlias = "girasole"
+                keyPassword = System.getenv("GIRASOLE_KEYSTORE_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("sideload")
+            signingConfig = signingConfigs.findByName("secret") ?: signingConfigs.getByName("sideload")
         }
         debug {
             applicationIdSuffix = ".debug"
