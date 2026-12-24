@@ -24,6 +24,8 @@ wait_for() {
   local t ok
   for _ in $(seq 1 25); do
     if dump; then
+      # a dialog that was already open before the setting took effect
+      if grep -qF "Pixel Launcher isn't responding" "$OUT/ui.xml"; then tap "Wait" || true; sleep 2; continue; fi
       ok=1
       for t in "$@"; do grep -qF "$t" "$OUT/ui.xml" || ok=0; done
       if [ "$ok" = 1 ]; then echo "OK: $*"; return 0; fi
@@ -49,6 +51,10 @@ start() {
 }
 
 adb install -r "$APK"
+# On a slow CI machine the emulator's own launcher may stop responding, and its dialog would cover the app.
+# Problems of our app are still caught by the logcat check at the end.
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
 adb shell settings put system screen_off_timeout 600000 || true
 adb shell input keyevent KEYCODE_WAKEUP || true
 
@@ -100,4 +106,5 @@ WEATHER=http://10.0.2.2:8124/night start --es demo 1
 wait_for "Demo · dati simulati" "13°"
 shot impianto-notte
 
-if adb logcat -d | grep -q "FATAL EXCEPTION"; then echo "The app crashed"; exit 1; fi
+adb logcat -d > "$OUT/logcat.txt"
+if grep -q "FATAL EXCEPTION\|ANR in com.energeticefficiency.girasole" "$OUT/logcat.txt"; then echo "The app crashed or stopped responding"; exit 1; fi
