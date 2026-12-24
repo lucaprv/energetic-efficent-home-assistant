@@ -18,6 +18,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (BuildConfig.DEBUG && savedInstanceState == null) applyDebugExtras()
+        AlarmWorker.createChannel(this)
+        AlarmWorker.schedule(this)
         setContent {
             FortisTheme {
                 FortisApp(viewModel)

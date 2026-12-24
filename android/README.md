@@ -45,12 +45,30 @@ contemporanee: se l'app va in timeout chiudi le altre app che la usano. L'app si
   autosufficienza, scambio con la rete.
 - **Flusso**: flusso di energia (fotovoltaico, rete, casa, batteria, backup), batteria, energia di oggi con
   percentuale di autoconsumo, stato dell'inverter e guasti attivi. Aggiornamento ogni 10 secondi.
+- **Statistiche**: per giorno, settimana, mese, anno e totale. Grafico delle potenze e della carica della batteria
+  nella giornata, barre di produzione/consumo e rete/batteria per giorni o mesi; energia prodotta, consumata,
+  prelevata, immessa, caricata e scaricata; dove va la produzione e da dove arriva il consumo; autoconsumo,
+  autosufficienza, efficienza del sistema e della batteria; cicli, salute (SOH) e carica minima/massima della
+  batteria; risparmio in euro (prezzi modificabili), CO₂ evitata, alberi equivalenti, petrolio risparmiato.
+  I dati vengono salvati sul telefono a ogni lettura (riepilogo giornaliero e potenze degli ultimi 90 giorni);
+  i totali dall'installazione vengono dai contatori dell'inverter. In demo c'è un anno di storico simulato.
 - **Dati**: tutti i valori letti, raggruppati; i dati avanzati si attivano con l'apposito filtro.
 - **Dispositivo**: modello, numero di serie, tipo, potenza nominale, firmware, batteria e contatore.
 
 **Modalità demo**: dalla schermata di collegamento, *Prova la modalità demo* avvia un inverter simulato da 6 kW con
 batteria da 10 kWh. Sole (con stagioni e nuvole), consumi di casa, batteria e rete seguono l'ora del giorno e i
 contatori di oggi crescono come su un impianto vero. Utile per vedere l'app senza inverter.
+
+**Impostazioni** (icona ingranaggio):
+
+- *Collegamento*: in casa, Home Assistant o automatico, oppure demo.
+- *Notifiche*: allarmi attivabili o disattivabili e scelta di quali ricevere (guasti inverter, impianto non
+  raggiungibile, mancanza di rete, batteria scarica, temperatura alta, prelievo elevato, fotovoltaico fermo,
+  batteria carica) con le soglie. Il controllo avviene in background circa ogni 15 minuti (WorkManager) e salva
+  anche le letture per le statistiche.
+- *Sicurezza*: password per aprire l'app, richiesta di nuovo dopo il tempo scelto in background.
+- *Statistiche*: prezzi di acquisto/vendita dell'energia, fattore CO₂, cancellazione dello storico.
+- *Info*: guida all'uso, disclaimer, sviluppatore (Gianluca Privitera), versione e licenze.
 
 L'app è in **sola lettura**: non scrive nessun registro dell'inverter.
 

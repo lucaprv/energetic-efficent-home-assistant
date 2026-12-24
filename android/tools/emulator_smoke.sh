@@ -21,6 +21,21 @@ adb shell input keyevent KEYCODE_WAKEUP || true
 adb shell am start -W -n com.energeticefficiency.fortis.debug/com.energeticefficiency.fortis.MainActivity \
   --es host 10.0.2.2 --es port 8899 --es serial 2712345678 --es kind SOLARMAN
 
+dump_ui() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1
+}
+# tap the centre of the first element whose text (tap_text) or content-desc (tap_desc) is exactly $1
+tap_attr() {
+  dump_ui "$OUT/ui-last.xml" || return 1
+  local b
+  b=$(grep -o "$1=\"$2\"[^>]*bounds=\"[^\"]*\"" "$OUT/ui-last.xml" | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+  [ -n "$b" ] || { echo "not found: $2"; return 1; }
+  set -- $b
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+}
+tap_text() { tap_attr text "$1"; }
+tap_desc() { tap_attr content-desc "$1"; }
+
 ok=0
 for i in $(seq 1 30); do
   sleep 3
@@ -66,6 +81,42 @@ if [ -n "$bounds" ]; then
   adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
   sleep 2
   adb exec-out screencap -p > "$OUT/flusso-demo.png"
+fi
+# statistics tab, settings menu and info page
+stats_ok=0
+if [ "$ok" = 1 ]; then
+  tap_text "Statistiche" || true
+  for i in $(seq 1 10); do
+    sleep 2
+    dump_ui "$OUT/ui-stats.xml" || continue
+    if grep -q "Andamento della giornata" "$OUT/ui-stats.xml"; then stats_ok=1; break; fi
+  done
+  adb exec-out screencap -p > "$OUT/statistiche-giorno.png"
+  adb shell input swipe $((sw / 2)) $((sh * 3 / 4)) $((sw / 2)) $((sh / 5)) 600 || true
+  sleep 1
+  adb exec-out screencap -p > "$OUT/statistiche-giorno-indicatori.png"
+  adb shell input swipe $((sw / 2)) $((sh / 4)) $((sw / 2)) $((sh * 4 / 5)) 300 || true
+  adb shell input swipe $((sw / 2)) $((sh / 4)) $((sw / 2)) $((sh * 4 / 5)) 300 || true
+  sleep 1
+  tap_text "Mese" && sleep 3 && adb exec-out screencap -p > "$OUT/statistiche-mese.png" || true
+  tap_text "Anno" && sleep 3 && adb exec-out screencap -p > "$OUT/statistiche-anno.png" || true
+  adb shell input swipe $((sw / 2)) $((sh * 3 / 4)) $((sw / 2)) $((sh / 5)) 600 || true
+  sleep 1
+  adb exec-out screencap -p > "$OUT/statistiche-anno-indicatori.png"
+  tap_desc "Impostazioni" && sleep 2 && adb exec-out screencap -p > "$OUT/impostazioni.png" || true
+  tap_text "Notifiche" && sleep 2 && adb exec-out screencap -p > "$OUT/impostazioni-notifiche.png" || true
+  tap_desc "Indietro" && sleep 1 || true
+  tap_text "Info" && sleep 2 && adb exec-out screencap -p > "$OUT/impostazioni-info.png" || true
+  dump_ui "$OUT/ui-info.xml" || true
+  if ! grep -q "Gianluca Privitera" "$OUT/ui-info.xml"; then echo "Info page without developer name"; stats_ok=0; fi
+  tap_text "Disclaimer" && sleep 2 && adb exec-out screencap -p > "$OUT/impostazioni-disclaimer.png" || true
+  if [ "$stats_ok" != 1 ]; then
+    echo "Statistics / settings check failed"
+    grep -o 'text="[^"]*"' "$OUT/ui-stats.xml" | head -60 || true
+    adb logcat -d > "$OUT/logcat.txt" || true
+    exit 1
+  fi
+  echo "Statistics and settings OK"
 fi
 adb logcat -d > "$OUT/logcat.txt" || true
 if [ "$ok" != 1 ]; then

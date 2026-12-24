@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TableRows
@@ -23,10 +24,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.energeticefficiency.fortis.AppViewModel
@@ -43,6 +46,7 @@ private data class Tab(val label: String, val icon: ImageVector)
 private val TABS = listOf(
     Tab("Casa", Icons.Filled.Home),
     Tab("Flusso", Icons.Filled.Dashboard),
+    Tab("Statistiche", Icons.Filled.Insights),
     Tab("Dati", Icons.Filled.TableRows),
     Tab("Dispositivo", Icons.Filled.Info),
 )
@@ -50,16 +54,18 @@ private val TABS = listOf(
 @Composable
 fun FortisApp(vm: AppViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
-    if (state.editingSettings) {
-        SetupScreen(state, onSave = vm::saveAndConnect, onDiscover = vm::discover, onCancel = vm::cancelEdit)
-    } else {
-        MainScaffold(state, onRefresh = vm::refresh, onSettings = vm::editSettings)
+    var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    when {
+        state.locked -> LockScreen(onUnlock = vm::unlock)
+        state.editingSettings -> SetupScreen(state, onSave = vm::saveAndConnect, onDiscover = vm::discover, onCancel = vm::cancelEdit)
+        settingsPage != null -> SettingsHost(vm, state, settingsPage!!, onPage = { settingsPage = it }, onClose = { settingsPage = null })
+        else -> MainScaffold(state, vm, onRefresh = vm::refresh, onSettings = { settingsPage = SettingsPage.MENU }, onConnection = vm::editSettings)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainScaffold(state: UiState, onRefresh: () -> Unit, onSettings: () -> Unit) {
+private fun MainScaffold(state: UiState, vm: AppViewModel, onRefresh: () -> Unit, onSettings: () -> Unit, onConnection: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Scaffold(
         topBar = {
@@ -89,7 +95,7 @@ private fun MainScaffold(state: UiState, onRefresh: () -> Unit, onSettings: () -
                         selected = tab == index,
                         onClick = { tab = index },
                         icon = { Icon(t.icon, contentDescription = null) },
-                        label = { Text(t.label) },
+                        label = { Text(t.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall) },
                     )
                 }
             }
@@ -99,8 +105,9 @@ private fun MainScaffold(state: UiState, onRefresh: () -> Unit, onSettings: () -
         when (tab) {
             0 -> HomeScreen(state, modifier)
             1 -> DashboardScreen(state, modifier)
-            2 -> DataScreen(state, modifier)
-            else -> DeviceScreen(state, onSettings, modifier)
+            2 -> StatsScreen(state, store = vm::history, modifier)
+            3 -> DataScreen(state, modifier)
+            else -> DeviceScreen(state, onConnection, modifier)
         }
     }
 }
