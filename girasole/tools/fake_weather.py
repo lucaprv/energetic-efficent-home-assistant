@@ -1,4 +1,5 @@
 """Tiny stand-in for the Open-Meteo forecast and geocoding APIs, for the emulator test in CI.
+With the base address .../night it is night now.
 
   python -I girasole/tools/fake_weather.py --port 8124
 """
@@ -12,12 +13,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 CODES = [1, 2, 3, 61, 0, 95, 45]
 
 
-def forecast() -> dict:
+def forecast(night: bool) -> dict:
     start = dt.datetime.combine(dt.date.today(), dt.time())
     days = [start + dt.timedelta(days=i) for i in range(7)]
     hours = [start + dt.timedelta(hours=i) for i in range(24 * 7)]
     return {
-        "current": {"temperature_2m": 13.4, "weather_code": 1, "is_day": 1, "cloud_cover": 20},
+        "current": {"temperature_2m": 13.4, "weather_code": 1, "is_day": int(not night), "cloud_cover": 20},
         "hourly": {
             "time": [h.strftime("%Y-%m-%dT%H:%M") for h in hours],
             "temperature_2m": [10 + 5 * math.sin((h.hour - 8) / 24 * 2 * math.pi) for h in hours],
@@ -42,7 +43,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/v1/search"):
             body = {"results": [{"name": "Roma", "admin1": "Lazio", "country": "Italia", "latitude": 41.89, "longitude": 12.51}]}
         else:
-            body = forecast()
+            body = forecast(night=self.path.startswith("/night"))
         data = json.dumps(body).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShowChart
@@ -62,6 +63,7 @@ private fun Main(state: PlantState, vm: PlantViewModel, onSettings: () -> Unit) 
         "Grafici" to Icons.Filled.ShowChart,
         "Meteo" to Icons.Filled.WbSunny,
         "Inverter" to Icons.Filled.Tune,
+        "Allarmi" to Icons.Filled.Notifications,
     )
     Scaffold(
         topBar = {
@@ -91,10 +93,11 @@ private fun Main(state: PlantState, vm: PlantViewModel, onSettings: () -> Unit) 
     ) { padding ->
         val modifier = Modifier.padding(padding)
         when (tab) {
-            0 -> HomeTab(state, modifier)
+            0 -> HomeTab(state, vm::history, onAlarms = { tab = 4 }, modifier)
             1 -> ChartsTab(state, vm::history, modifier)
             2 -> WeatherTab(state, onSettings, modifier)
-            else -> InverterTab(state, modifier)
+            3 -> InverterTab(state, modifier)
+            else -> AlarmsTab(state, modifier)
         }
     }
 }

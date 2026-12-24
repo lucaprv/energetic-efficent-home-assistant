@@ -6,11 +6,13 @@ nessun registro dell'inverter. Nome, icona e grafica sono originali.
 
 ## Schermate
 
-- **Impianto**: meteo, flusso di energia tra sole, casa, batteria e rete, consigli per usare più energia propria,
-  energia di oggi, autoconsumo e autosufficienza.
+- **Impianto**: stato del collegamento, allarmi e meteo; casa illustrata con i flussi tra sole, casa, batteria e rete;
+  consigli per usare più energia propria; schede Produzione, Batteria, Rete e Consumi con i valori di oggi, mese,
+  anno e totale.
 - **Grafici**: giorno (medie di 5 minuti), mese e anno.
 - **Meteo**: situazione attuale, produzione prevista oggi e nei prossimi giorni.
 - **Inverter**: modello, guasti, valori letti e totali dall'installazione.
+- **Allarmi**: guasti e condizioni anomale all'ultima lettura (nessuna notifica ad app chiusa).
 
 L'app salva una lettura al minuto mentre è aperta e circa una ogni 15 minuti in background (il minimo consentito da
 Android), quindi il grafico del giorno è completo a 5 minuti solo nelle ore in cui l'app è rimasta aperta.

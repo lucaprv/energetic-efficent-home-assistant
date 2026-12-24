@@ -7,6 +7,7 @@ OUT="$2"
 mkdir -p "$OUT"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PKG=com.energeticefficiency.girasole.debug
+WEATHER=http://10.0.2.2:8124
 ACT="$PKG/com.energeticefficiency.girasole.MainActivity"
 
 python3 -I "$ROOT/android/tools/fake_inverter_server.py" solarman --host 0.0.0.0 --port 8899 --heartbeat > "$OUT/logger.log" 2>&1 &
@@ -44,7 +45,7 @@ tap() {
 }
 start() {
   adb shell am force-stop "$PKG"
-  adb shell am start -W -n "$ACT" --es weather http://10.0.2.2:8124 "$@"
+  adb shell am start -W -n "$ACT" --es weather "$WEATHER" "$@"
 }
 
 adb install -r "$APK"
@@ -58,7 +59,7 @@ shot registrazione
 
 # Logger on the home network (10.0.2.2 is the host machine)
 start --es host 10.0.2.2 --es serial 2712345678
-wait_for "In casa ·" "2,45 kW" "1,53 kW" "Quasi sereno"
+wait_for "In casa ·" "Sole 2,45 kW" "Casa 1,53 kW" "13°"
 shot impianto-logger
 
 # Home address not reachable: the app switches to the remote address by itself
@@ -70,8 +71,14 @@ shot impianto-da-remoto
 
 # Simulated data, every tab
 start --es demo 1
-wait_for "Demo · dati simulati" "Sole" "Casa"
+wait_for "Demo · dati simulati" "Produzione"
 shot impianto-demo
+size=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1)
+adb shell input swipe $((${size%x*} / 2)) $((${size#*x} * 3 / 4)) $((${size%x*} / 2)) $((${size#*x} / 5)) 600
+sleep 1
+tap "Batteria"
+wait_for "Caricata" "Scaricata"
+shot impianto-demo-batteria
 tap "Grafici"
 wait_for "Produzione e consumo" "Medie di 5 minuti"
 shot grafici-giorno
@@ -84,5 +91,13 @@ shot meteo
 tap "Inverter"
 wait_for "FRT-6M-SLP" "Fotovoltaico"
 shot inverter
+tap "Allarmi"
+wait_for "elenco mostra la situazione"
+shot allarmi
+
+# Night scene
+WEATHER=http://10.0.2.2:8124/night start --es demo 1
+wait_for "Demo · dati simulati" "13°"
+shot impianto-notte
 
 if adb logcat -d | grep -q "FATAL EXCEPTION"; then echo "The app crashed"; exit 1; fi

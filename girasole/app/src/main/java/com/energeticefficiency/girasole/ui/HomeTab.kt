@@ -1,13 +1,6 @@
 package com.energeticefficiency.girasole.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,155 +8,192 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BatteryChargingFull
-import androidx.compose.material.icons.filled.ElectricalServices
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.SolarPower
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.energeticefficiency.fortis.Format
+import com.energeticefficiency.fortis.HistoryStore
+import com.energeticefficiency.fortis.Labels
 import com.energeticefficiency.fortis.core.EnergyTotals
 import com.energeticefficiency.girasole.PlantState
-import com.energeticefficiency.girasole.domain.WeatherCode
 import com.energeticefficiency.girasole.domain.advise
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.LocalTime
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/** Energy of today, this month, this year and since the installation. */
+private class Periods(val today: EnergyTotals?, val month: EnergyTotals?, val year: EnergyTotals?, val total: EnergyTotals?)
+
 @Composable
-fun HomeTab(state: PlantState, modifier: Modifier) = Page(modifier) {
+fun HomeTab(state: PlantState, history: () -> HistoryStore, onAlarms: () -> Unit, modifier: Modifier) = Page(modifier) {
+    StatusRow(state, onAlarms)
     state.error?.let { Panel("Inverter non raggiungibile", MaterialTheme.colorScheme.errorContainer) { Text(it) } }
-    WeatherStrip(state)
     if (state.data.isEmpty()) {
         if (state.error == null) Text("Lettura dell'inverter in corso…")
         return@Page
     }
-    val pv = state.number("pv_power") ?: 0.0
-    val load = state.number("load_power") ?: 0.0
-    val grid = state.number("grid_power") ?: 0.0
-    val battery = state.number("battery_power") ?: 0.0
-    val soc = state.number("battery_soc")
+    val flows = Flows(
+        state.number("pv_power") ?: 0.0, state.number("load_power") ?: 0.0, state.number("grid_power") ?: 0.0,
+        state.number("battery_power") ?: 0.0, state.number("battery_soc"),
+    )
+    PlantScene(flows, day = state.forecast?.now?.isDay ?: (LocalTime.now().hour in 7..18))
 
-    Panel { FlowDiagram(pv, load, grid, battery, soc) }
-
-    advise(pv, load, grid, battery, soc)?.let {
+    advise(flows.pv, flows.load, flows.grid, flows.battery, flows.soc)?.let {
         Panel(it.title, if (it.good) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer) { Text(it.text) }
     }
 
-    EnergyTotals.today(state.data)?.let { today ->
-        Panel("Energia di oggi") {
-            Line("Prodotta dal sole", Format.energy(today.pv))
-            Line("Consumata in casa", Format.energy(today.load))
-            Line("Immessa in rete", Format.energy(today.gridExport))
-            Line("Prelevata dalla rete", Format.energy(today.gridImport))
-            Line("Batteria caricata / scaricata", "${Format.energy(today.charge)} / ${Format.energy(today.discharge)}")
+    var saved by remember { mutableStateOf<Pair<EnergyTotals, EnergyTotals>?>(null) }
+    LaunchedEffect(state.historyTick) {
+        val db = history()
+        saved = withContext(Dispatchers.IO) {
+            val today = LocalDate.now()
+            val year = db.days(today.withDayOfYear(1), today)
+            EnergyTotals.of(year.filter { it.date.month == today.month }) to EnergyTotals.of(year)
         }
-        Panel("Quanto usi il tuo sole") {
-            Share("Autoconsumo", "dell'energia prodotta è rimasta in casa", today.selfConsumption, SunColor)
-            Share("Autosufficienza", "dei consumi coperti senza la rete", today.selfSufficiency, AccuColor)
-        }
+    }
+    Details(state, flows, Periods(EnergyTotals.today(state.data), saved?.first, saved?.second, EnergyTotals.lifetime(state.data)))
+}
+
+@Composable
+private fun StatusRow(state: PlantState, onAlarms: () -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val ok = state.error == null && state.lastUpdate != null
+    Icon(if (ok) Icons.Filled.CheckCircle else Icons.Filled.CloudOff, null, Modifier.size(18.dp), tint = if (ok) AccuColor else MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.width(6.dp))
+    Text(if (ok) "Collegato" else if (state.error == null) "Mi collego…" else "Non collegato", style = MaterialTheme.typography.bodyMedium)
+    val count = activeAlarms(state).size
+    TextButton(onClick = onAlarms) {
+        val tint = if (count > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+        Icon(Icons.Filled.Notifications, null, Modifier.size(18.dp), tint = tint)
+        Spacer(Modifier.width(4.dp))
+        Text(if (count == 0) "Nessun allarme" else if (count == 1) "1 allarme" else "$count allarmi", color = tint)
+    }
+    Spacer(Modifier.weight(1f))
+    state.forecast?.now?.let {
+        Icon(skyIcon(it.code, it.isDay), null, Modifier.size(24.dp), tint = skyTint(it.code, it.isDay))
+        Spacer(Modifier.width(6.dp))
+        Text("${it.temperature.roundToInt()}°", style = MaterialTheme.typography.titleMedium)
     }
 }
 
 @Composable
-private fun WeatherStrip(state: PlantState) {
-    val f = state.forecast ?: return
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(skyIcon(f.now.code, f.now.isDay), null, Modifier.size(32.dp), tint = skyTint(f.now.code, f.now.isDay))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text("${f.now.temperature.roundToInt()}° · ${WeatherCode.text(f.now.code)}", style = MaterialTheme.typography.titleMedium)
-            state.plant.place?.let { Note(it.name) }
+private fun Details(state: PlantState, f: Flows, p: Periods) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val kwp = state.plant.kwp
+    Panel {
+        ScrollableTabRow(tab, containerColor = Color.Transparent, edgePadding = 0.dp) {
+            listOf("Produzione", "Batteria", "Rete", "Consumi").forEachIndexed { i, name ->
+                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(name) })
+            }
         }
-        f.days.firstOrNull { it.date == LocalDate.now() }?.let {
-            Column(horizontalAlignment = Alignment.End) {
-                Text(Format.energy(it.production(state.plant.kwp)), style = MaterialTheme.typography.titleMedium)
-                Note("stima di oggi")
+        when (tab) {
+            0 -> {
+                Ring(f.pv / (kwp * 1000), "della potenza dei pannelli", SunColor, "Potenza" to Format.power(f.pv), "Pannelli" to Format.number(kwp, "kWp"))
+                Totals(p) { it.pv }
+            }
+            1 -> {
+                Ring(
+                    (f.soc ?: 0.0) / 100, "di carica", AccuColor,
+                    (if (f.battery > 15) "In scarica" else if (f.battery < -15) "In carica" else "Ferma") to Format.power(abs(f.battery)),
+                    "Stato" to ((state.data["battery_state"] as? String)?.let(Labels::value) ?: "—"),
+                )
+                Text("Caricata", style = MaterialTheme.typography.titleSmall)
+                Totals(p) { it.charge }
+                Text("Scaricata", style = MaterialTheme.typography.titleSmall)
+                Totals(p) { it.discharge }
+            }
+            2 -> {
+                Ring(
+                    p.today?.selfSufficiency, "senza la rete, oggi", PylonColor,
+                    (if (f.grid >= 0) "Immissione" else "Prelievo") to Format.power(abs(f.grid)),
+                    "Tensione" to (state.number("grid_voltage")?.let { "${it.roundToInt()} V" } ?: "—"),
+                )
+                Text("Immessa in rete", style = MaterialTheme.typography.titleSmall)
+                Totals(p) { it.gridExport }
+                Text("Prelevata dalla rete", style = MaterialTheme.typography.titleSmall)
+                Totals(p) { it.gridImport }
+            }
+            else -> {
+                Ring(
+                    p.today?.selfConsumption, "del sole usato in casa, oggi", HouseColor,
+                    "Potenza" to Format.power(f.load), "Dal sole oggi" to Format.energy(p.today?.selfConsumed),
+                )
+                Totals(p) { it.load }
+            }
+        }
+        Note("Mese e anno contano dal primo giorno salvato dall'app. Il totale viene dal contatore dell'inverter.")
+    }
+}
+
+@Composable
+private fun Ring(share: Double?, caption: String, color: Color, first: Pair<String, String>, second: Pair<String, String>) = Row(
+    Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    val value = share?.coerceIn(0.0, 1.0)
+    Box(Modifier.size(148.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val s = 13.dp.toPx()
+            val box = Size(size.width - s, size.height - s)
+            drawArc(color.copy(alpha = 0.18f), 0f, 360f, false, Offset(s / 2, s / 2), box, style = Stroke(s))
+            if (value != null && value > 0) drawArc(color, -90f, (360 * value).toFloat(), false, Offset(s / 2, s / 2), box, style = Stroke(s, cap = StrokeCap.Round))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(96.dp)) {
+            Text(value?.let { "${(it * 100).roundToInt()}%" } ?: "—", style = MaterialTheme.typography.headlineMedium)
+            Text(
+                caption, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
+    }
+    Spacer(Modifier.width(24.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        listOf(first, second).forEach { (label, text) ->
+            Column {
+                Note(label)
+                Text(text, style = MaterialTheme.typography.titleMedium)
             }
         }
     }
 }
 
 @Composable
-private fun Share(name: String, text: String, value: Double?, color: Color) {
-    Text("$name ${value?.let { "${(it * 100).roundToInt()}%" } ?: "—"}", fontWeight = FontWeight.Medium)
-    LinearProgressIndicator(progress = { value?.toFloat() ?: 0f }, modifier = Modifier.fillMaxWidth(), color = color, trackColor = color.copy(alpha = 0.18f))
-    Note(text)
-}
-
-private const val IDLE = 15.0
-
-/** Sun on top, battery and grid on the sides, house at the bottom. Dots run in the direction of the energy. */
-@Composable
-private fun FlowDiagram(pv: Double, load: Double, grid: Double, battery: Double, soc: Double?) {
-    val phase by rememberInfiniteTransition(label = "flow").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing)), label = "phase",
-    )
-    val idle = MaterialTheme.colorScheme.outlineVariant
-    Box(Modifier.fillMaxWidth().height(330.dp)) {
-        Canvas(Modifier.fillMaxSize()) {
-            val hub = Offset(size.width / 2, size.height / 2)
-            val side = 52.dp.toPx()
-            val top = Offset(hub.x, side)
-            val bottom = Offset(hub.x, size.height - side)
-            val left = Offset(side, hub.y)
-            val right = Offset(size.width - side, hub.y)
-            flow(top, hub, pv, SunColor, idle, phase)
-            flow(hub, bottom, load, HouseColor, idle, phase)
-            if (battery >= 0) flow(left, hub, battery, AccuColor, idle, phase) else flow(hub, left, -battery, AccuColor, idle, phase)
-            if (grid >= 0) flow(hub, right, grid, PylonColor, idle, phase) else flow(right, hub, -grid, PylonColor, idle, phase)
-            drawCircle(idle, 7.dp.toPx(), hub)
+private fun Totals(p: Periods, value: (EnergyTotals) -> Double) {
+    listOf(listOf("Oggi" to p.today, "Mese" to p.month), listOf("Anno" to p.year, "Totale" to p.total)).forEach { row ->
+        Row(Modifier.fillMaxWidth()) {
+            row.forEach { (label, totals) ->
+                Column(Modifier.weight(1f)) {
+                    Note(label)
+                    Text(Format.energy(totals?.let(value)), style = MaterialTheme.typography.titleMedium)
+                }
+            }
         }
-        Node(Icons.Filled.SolarPower, "Sole", Format.power(pv), SunColor, Modifier.align(Alignment.TopCenter))
-        Node(
-            Icons.Filled.BatteryChargingFull, soc?.let { "${it.toInt()}% " + batteryWord(battery) } ?: "Batteria",
-            Format.power(abs(battery)), AccuColor, Modifier.align(Alignment.CenterStart),
-        )
-        Node(
-            Icons.Filled.ElectricalServices, if (grid > IDLE) "Immissione" else if (grid < -IDLE) "Prelievo" else "Rete",
-            Format.power(abs(grid)), PylonColor, Modifier.align(Alignment.CenterEnd),
-        )
-        Node(Icons.Filled.Home, "Casa", Format.power(load), HouseColor, Modifier.align(Alignment.BottomCenter))
     }
-}
-
-private fun batteryWord(battery: Double) = if (battery > IDLE) "scarica" else if (battery < -IDLE) "carica" else "ferma"
-
-private fun DrawScope.flow(from: Offset, to: Offset, watts: Double, color: Color, idle: Color, phase: Float) {
-    val active = watts > IDLE
-    drawLine(if (active) lerp(color, idle, 0.45f) else idle, from, to, strokeWidth = 3.dp.toPx())
-    if (!active) return
-    for (i in 0 until 3) {
-        val t = (phase + i / 3f) % 1f
-        drawCircle(color, 4.5.dp.toPx(), Offset(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t))
-    }
-}
-
-@Composable
-private fun Node(icon: ImageVector, label: String, value: String, color: Color, modifier: Modifier) = Column(
-    modifier.size(104.dp).background(MaterialTheme.colorScheme.surfaceContainerLow, CircleShape).border(3.dp, color, CircleShape),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.Center,
-) {
-    Icon(icon, null, Modifier.size(26.dp), tint = color)
-    Text(value, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-    Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
