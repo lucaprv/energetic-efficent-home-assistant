@@ -45,6 +45,19 @@ tap() {
   set -- $b
   adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
 }
+# scroll_to <text>: scroll down until the text is on the screen
+scroll_to() {
+  local size
+  size=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1)
+  for _ in $(seq 1 8); do
+    if dump && grep -qF "$1" "$OUT/ui.xml"; then echo "OK: $1"; return 0; fi
+    adb shell input swipe $((${size%x*} / 2)) $((${size#*x} * 6 / 10)) $((${size%x*} / 2)) $((${size#*x} * 4 / 10)) 400
+    sleep 1
+  done
+  echo "FAILED, not found by scrolling: $1"
+  shot fallito
+  return 1
+}
 start() {
   adb shell am force-stop "$PKG"
   adb shell am start -W -n "$ACT" --es weather "$WEATHER" "$@"
@@ -77,13 +90,12 @@ shot impianto-da-remoto
 
 # Simulated data, every tab
 start --es demo 1
-wait_for "Demo · dati simulati" "Pannelli"
+wait_for "Demo · dati simulati" "Collegato" "Rete"
 shot impianto-demo
-size=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1)
-adb shell input swipe $((${size%x*} / 2)) $((${size#*x} * 3 / 4)) $((${size%x*} / 2)) $((${size#*x} / 5)) 600
-sleep 1
+# The advice card depends on the time of day and moves what is below it: scroll as far as needed
+scroll_to 'text="Batteria"'
 tap "Batteria"
-wait_for "Caricata" "Scaricata"
+scroll_to "Scaricata"
 shot impianto-demo-batteria
 tap "Grafici"
 wait_for "Produzione e consumo" "Medie di 5 minuti"
