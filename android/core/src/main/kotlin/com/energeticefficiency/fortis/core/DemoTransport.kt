@@ -42,13 +42,6 @@ class DemoTransport(
 
     private data class Sample(val pv: Double, val load: Double, val battery: Double, val grid: Double)
 
-    init {
-        // Start the day with a plausible battery level and integrate from midnight to now,
-        // so "today" counters and the state of charge are realistic from the first read.
-        soc = 35.0 + random.nextDouble() * 15
-        writeStatic()
-        catchUp()
-    }
 
     override suspend fun execute(pdu: ByteArray): ByteArray = lock.withLock {
         catchUp()
@@ -85,26 +78,97 @@ class DemoTransport(
 
     // ------------------------------------------------------------------ simulation
 
+    /** Simulation hooks (used to generate the demo history). */
+    internal var onStep: ((LocalDateTime, Double, Double, Double, Double, Double) -> Unit)? = null
+    internal var onDayEnd: ((DaySummary) -> Unit)? = null
+    private var dayMaxPv = 0.0
+    private val todayCurve = mutableListOf<PowerSample>()
+
+    /** 5-minute samples of the simulated day so far (for the statistics screen). */
+    fun todaySamples(): List<PowerSample> = todayCurve.toList()
+
+    init {
+        // Start the day with a plausible battery level and integrate from midnight to now,
+        // so "today" counters and the state of charge are realistic from the first read.
+        soc = 35.0 + random.nextDouble() * 15
+        writeStatic()
+        catchUp()
+        writeLive()
+    }
+    private var dayMinSoc = 100.0
+    private var dayMaxSoc = 0.0
+
     private fun catchUp() {
         val target = now()
-        if (target.toLocalDate() != time.toLocalDate()) {
-            // new day: reset today's counters
-            if (target.isAfter(time)) {
+        if (!time.isBefore(target)) return // nothing new: keep the register image stable between reads
+        // simulate up to the target, closing each day at midnight
+        while (time.isBefore(target)) {
+            val midnight = time.toLocalDate().plusDays(1).atStartOfDay()
+            val until = if (target.isBefore(midnight)) target else midnight
+            var seconds = Duration.between(time, until).seconds.toDouble()
+            if (seconds <= 0) break
+            // coarse steps for long catch-ups, fine steps while running
+            while (seconds > 0) {
+                val dt = min(seconds, if (seconds > 600) 300.0 else 10.0)
+                step(dt)
+                seconds -= dt
+                time = time.plusNanos((dt * 1e9).toLong())
+                dayMaxPv = max(dayMaxPv, last.pv)
+                dayMinSoc = min(dayMinSoc, soc)
+                dayMaxSoc = max(dayMaxSoc, soc)
+                onStep?.invoke(time, last.pv, last.load, last.battery, last.grid, soc)
+                if (time.minute % 5 == 0 && time.second == 0) {
+                    todayCurve += PowerSample(time, last.pv, last.load, last.battery, last.grid, soc)
+                }
+            }
+            if (!time.isBefore(midnight)) {
+                time = midnight
+                onDayEnd?.invoke(summary(midnight.toLocalDate().minusDays(1)))
                 todayWh.fill(0.0)
-                time = target.toLocalDate().atStartOfDay()
+                todayCurve.clear()
+                dayMaxPv = 0.0
+                dayMinSoc = soc
+                dayMaxSoc = soc
             }
         }
-        var seconds = Duration.between(time, target).seconds.toDouble()
-        if (seconds <= 0) return
-        // coarse steps for the catch-up from midnight, fine steps while running
-        while (seconds > 0) {
-            val dt = min(seconds, if (seconds > 600) 300.0 else 10.0)
-            step(dt)
-            seconds -= dt
-            time = time.plusNanos((dt * 1e9).toLong())
+        val jitter = (random.nextDouble() - 0.5) * 30 // live jitter, balanced on the grid
+        last = if (abs(last.grid) < 1 && abs(last.battery) > 1) {
+            last.copy(load = last.load + jitter, battery = last.battery + jitter) // the battery follows the house
+        } else {
+            last.copy(load = last.load + jitter, grid = last.grid - jitter)
         }
-        last = last.copy(load = last.load + (random.nextDouble() - 0.5) * 30) // live jitter
         writeLive()
+    }
+
+    private fun summary(date: java.time.LocalDate) = DaySummary(
+        date = date,
+        pv = todayWh[0] / 1000, load = todayWh[1] / 1000, gridImport = todayWh[2] / 1000, gridExport = todayWh[3] / 1000,
+        charge = todayWh[4] / 1000, discharge = todayWh[5] / 1000,
+        maxPv = dayMaxPv, minSoc = dayMinSoc, maxSoc = dayMaxSoc,
+    )
+
+    companion object {
+        /**
+         * Simulated history for the demo: one summary per day for the last [days] days (today included,
+         * up to [end]) and the 5-minute power samples of today.
+         */
+        fun history(days: Int, end: LocalDateTime = LocalDateTime.now(), seed: Int = 7): Pair<List<DaySummary>, List<PowerSample>> {
+            var t = end.toLocalDate().minusDays(days.toLong() - 1).atStartOfDay()
+            val sim = DemoTransport(now = { t }, seed = seed)
+            val summaries = mutableListOf<DaySummary>()
+            val samples = mutableListOf<PowerSample>()
+            val today = end.toLocalDate()
+            sim.onDayEnd = { summaries += it }
+            sim.onStep = { time, pv, load, battery, grid, soc ->
+                if (time.toLocalDate() == today && time.minute % 5 == 0 && time.second == 0) {
+                    samples += PowerSample(time, pv, load, battery, grid, soc)
+                }
+            }
+            t = end
+            sim.catchUp()
+            summaries += sim.summary(today)
+            return summaries to samples
+        }
     }
 
     private fun hourOfDay(): Double = time.hour + time.minute / 60.0 + time.second / 3600.0
@@ -140,7 +204,8 @@ class DemoTransport(
 
         // Self-use: surplus charges the battery (max 3 kW), deficit is covered by it down to 10 %
         val capacityWh = 10240.0
-        val surplus = pv - load
+        val pvAc = pv * 0.965 // DC/AC conversion losses
+        val surplus = pvAc - load
         val battery: Double = if (surplus > 0) {
             val room = (98 - soc) / 100 * capacityWh * 3600 / dt
             -min(surplus, min(3000.0, max(0.0, room)))
@@ -150,7 +215,7 @@ class DemoTransport(
         }
         val efficiency = if (battery < 0) 0.95 else 1 / 0.95
         soc = (soc - battery * efficiency * dt / 3600 / capacityWh * 100).coerceIn(0.0, 100.0)
-        val grid = pv - load + battery // > 0 export
+        val grid = pvAc - load + battery // > 0 export
 
         val wh = dt / 3600
         todayWh[0] += pv * wh

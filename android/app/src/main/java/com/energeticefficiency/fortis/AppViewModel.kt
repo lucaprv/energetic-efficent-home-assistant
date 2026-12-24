@@ -18,6 +18,9 @@ import com.energeticefficiency.fortis.core.Identity
 import com.energeticefficiency.fortis.core.ModbusExceptionResponse
 import com.energeticefficiency.fortis.core.Transport
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,11 +60,16 @@ data class UiState(
     val discovering: Boolean = false,
     val discovered: List<DiscoveredLogger> = emptyList(),
     val discoveryMessage: String? = null,
+    /** The password screen is shown. */
+    val locked: Boolean = false,
+    /** Changes whenever the stored history changes (the statistics screen reloads). */
+    val historyTick: Long = 0,
 )
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val settings = Settings(application)
-    private val _state = MutableStateFlow(UiState(settings.load(), settings.configured))
+    private val prefs = AppPrefs(application)
+    private val _state = MutableStateFlow(UiState(settings.load(), settings.configured, locked = prefs.passwordSet))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var client: InverterSource? = null
@@ -70,17 +78,50 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val clientLock = Mutex()
     private var pollJob: Job? = null
     private var started = false
+    private var backgroundSince = 0L
+    private var demoSeeded = false
+    private var lastPrune = 0L
+
+    /** History database for the current mode (the demo has its own). */
+    fun history(): HistoryStore = HistoryStore.get(getApplication(), _state.value.config.demo)
 
     /** Called when the screen becomes visible. */
     fun onStart() {
         started = true
+        if (prefs.passwordSet && !_state.value.locked && backgroundSince > 0 &&
+            System.currentTimeMillis() - backgroundSince >= prefs.lockAfterMinutes * 60_000L
+        ) {
+            _state.update { it.copy(locked = true) }
+        }
         if (!_state.value.editingSettings && _state.value.configured) startPolling()
     }
 
     /** Called when the app goes to the background: stop talking to the inverter. */
     fun onStop() {
         started = false
+        backgroundSince = System.currentTimeMillis()
         stopPolling()
+        AlarmWorker.schedule(getApplication())
+    }
+
+    /** Returns false when the password is wrong. */
+    fun unlock(password: String): Boolean {
+        if (!prefs.checkPassword(password)) return false
+        _state.update { it.copy(locked = false) }
+        return true
+    }
+
+    /** Lock settings changed: make sure we do not lock again right away. */
+    fun passwordChanged() {
+        backgroundSince = 0
+        _state.update { it.copy(locked = false) }
+    }
+
+    fun clearHistory() {
+        viewModelScope.launch(Dispatchers.IO) {
+            history().clear()
+            _state.update { it.copy(historyTick = it.historyTick + 1) }
+        }
     }
 
     fun editSettings() {
@@ -96,6 +137,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveAndConnect(config: ConnectionConfig) {
         settings.save(config)
+        demoSeeded = false
+        AlarmWorker.schedule(getApplication())
         stopPolling()
         viewModelScope.launch { closeClient() }
         _state.update {
@@ -180,8 +223,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     _state.update { it.copy(identity = id, typeMismatch = c.typeMatches() == false) }
                 }
                 val data = c.poll(force)
+                store(c, via, data)
                 _state.update {
-                    it.copy(data = data, conn = ConnState.Connected, via = via, lastUpdate = System.currentTimeMillis())
+                    it.copy(
+                        data = data, conn = ConnState.Connected, via = via, lastUpdate = System.currentTimeMillis(),
+                        historyTick = it.historyTick + 1,
+                    )
                 }
                 return@withLock true
             } catch (e: CancellationException) {
@@ -193,6 +240,28 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         _state.update { it.copy(conn = ConnState.Error(describe(lastError ?: Exception("Errore"), config))) }
         false
+    }
+
+    /** Keep the reading for the statistics. The demo first gets a simulated year of history. */
+    private suspend fun store(source: InverterSource, via: Via, data: Map<String, Any?>) = withContext(Dispatchers.IO) {
+        try {
+            val demo = via == Via.DEMO
+            val db = HistoryStore.get(getApplication(), demo)
+            if (demo && !demoSeeded) {
+                val today = LocalDate.now()
+                val past = DemoTransport.history(365).first.filter { it.date < today }
+                val samples = ((source as? FortisClient)?.transport as? DemoTransport)?.todaySamples().orEmpty()
+                db.replaceAll(past, samples)
+                demoSeeded = true
+            }
+            db.record(data)
+            if (System.currentTimeMillis() - lastPrune > 24 * 3600_000L) {
+                db.prune()
+                lastPrune = System.currentTimeMillis()
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("Fortis", "history not saved", e)
+        }
     }
 
     fun discover() {
