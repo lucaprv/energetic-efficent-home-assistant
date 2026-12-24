@@ -7,7 +7,7 @@ nessun registro dell'inverter. Nome, icona e grafica sono originali.
 ## Schermate
 
 - **Impianto**: stato del collegamento, allarmi e meteo; casa illustrata con i flussi tra sole, casa, batteria e rete;
-  consigli per usare più energia propria; schede Produzione, Batteria, Rete e Consumi con i valori di oggi, mese,
+  consigli per usare più energia propria; schede Sole, Batteria, Rete e Casa con i valori di oggi, mese,
   anno e totale.
 - **Grafici**: giorno (medie di 5 minuti), mese e anno.
 - **Meteo**: situazione attuale, produzione prevista oggi e nei prossimi giorni.

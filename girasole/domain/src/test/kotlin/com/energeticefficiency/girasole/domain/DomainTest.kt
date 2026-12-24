@@ -72,6 +72,7 @@ class DomainTest {
         assertEquals("Stai comprando energia", advise(0.0, 900.0, -900.0, 0.0, 10.0)?.title)
         assertEquals("I consumi superano il sole", advise(1000.0, 3000.0, -2000.0, 0.0, 10.0)?.title)
         assertEquals("Batteria quasi scarica", advise(0.0, 400.0, 0.0, 400.0, 20.0)?.title)
+        assertNull(advise(2450.0, 1530.0, -350.0, -1230.0, 67.0)) // charging, but also buying from the grid
         assertNull(advise(500.0, 500.0, 0.0, 0.0, 60.0))
     }
 }

@@ -17,8 +17,8 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -109,9 +109,9 @@ private fun Details(state: PlantState, f: Flows, p: Periods) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val kwp = state.plant.kwp
     Panel {
-        ScrollableTabRow(tab, containerColor = Color.Transparent, edgePadding = 0.dp) {
-            listOf("Produzione", "Batteria", "Rete", "Consumi").forEachIndexed { i, name ->
-                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(name) })
+        TabRow(tab, containerColor = Color.Transparent) {
+            listOf("Sole", "Batteria", "Rete", "Casa").forEachIndexed { i, name ->
+                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(name, maxLines = 1) })
             }
         }
         when (tab) {

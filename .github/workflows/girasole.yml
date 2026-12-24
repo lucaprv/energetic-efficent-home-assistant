@@ -8,6 +8,11 @@ on:
     paths: ["girasole/**", "android/core/**", "android/app/src/main/java/**", "custom_components/fortis/profiles/**", ".github/workflows/girasole.yml"]
   workflow_dispatch:
 
+# Pull requests share one preview release: a new push replaces the build in progress.
+concurrency:
+  group: girasole-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 

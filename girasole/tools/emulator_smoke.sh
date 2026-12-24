@@ -71,7 +71,7 @@ shot impianto-da-remoto
 
 # Simulated data, every tab
 start --es demo 1
-wait_for "Demo · dati simulati" "Produzione"
+wait_for "Demo · dati simulati" "Pannelli"
 shot impianto-demo
 size=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1)
 adb shell input swipe $((${size%x*} / 2)) $((${size#*x} * 3 / 4)) $((${size%x*} / 2)) $((${size#*x} / 5)) 600

@@ -31,7 +31,7 @@ fun advise(pv: Double, load: Double, grid: Double, battery: Double, soc: Double?
             "Stai cedendo ${kw(grid)} alla rete. Se devi avviare lavatrice, lavastoviglie o boiler, fallo adesso.",
             true,
         )
-        battery <= -800 && pv > load -> Advice(
+        battery <= -800 && pv > load && grid > -100 -> Advice(
             "C'è sole in più",
             "La batteria si sta caricando con ${kw(-battery)}. Puoi usare un elettrodomestico senza prelevare dalla rete.",
             true,
