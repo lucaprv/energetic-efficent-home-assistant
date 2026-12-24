@@ -180,8 +180,9 @@ private fun StatsContent(s: StatsData, settings: com.energeticefficiency.fortis.
     // ---------------------------------------------------------------- charts
     when (s.period) {
         Period.DAY -> if (s.samples.size >= 2) {
+            val pts: List<Pair<Float, PowerSample>> =
+                s.samples.map { (it.time.hour + it.time.minute / 60f + it.time.second / 3600f) to it }
             StatCard("Andamento della giornata") {
-                val pts = s.samples.map { (it.time.hour + it.time.minute / 60f + it.time.second / 3600f) to it }
                 LineChart(
                     listOf(
                         LineSeries("Fotovoltaico", SolarColor, pts.map { it.first to it.second.pv.toFloat() }, fill = true),
@@ -194,7 +195,7 @@ private fun StatsContent(s: StatsData, settings: com.energeticefficiency.fortis.
                 Spacer(Modifier.height(8.dp))
                 Legend(listOf("Fotovoltaico" to SolarColor, "Casa" to HomeColor, "Batteria (+ scarica)" to BatteryColor, "Rete (+ immissione)" to GridColor))
             }
-            val soc = pts.mapNotNull { (h, p) -> p.soc?.let { h to it.toFloat() } }
+            val soc: List<Pair<Float, Float>> = pts.mapNotNull { pair -> pair.second.soc?.let { pair.first to it.toFloat() } }
             if (soc.size >= 2) {
                 StatCard("Carica della batteria") {
                     LineChart(listOf(LineSeries("SOC", BatteryColor, soc, fill = true)), unit = "%", height = 140.dp, yMin = 0f, yMax = 100f)
